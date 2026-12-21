@@ -278,5 +278,3 @@ Vite
 完整条款： [LICENSE](LICENSE) | https://faircode.io
 
 原项目：https://github.com/BradPerbs/cloudterm （由 CloudBlast 开发）
-
-[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
