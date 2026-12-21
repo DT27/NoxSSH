@@ -279,3 +279,5 @@ No puedes llamar a este proyecto «CloudTerm» ni presentarlo como si viniera de
 Texto completo: [LICENSE](LICENSE) | https://faircode.io
 
 Proyecto original: https://github.com/BradPerbs/cloudterm (CloudBlast)
+
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
