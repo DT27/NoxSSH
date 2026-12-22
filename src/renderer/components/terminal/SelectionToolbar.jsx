@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Copy01Icon, FlashIcon } from 'hugeicons-react';
 import Tooltip from '../ui/Tooltip';
+import { useT } from '../../i18n';
 
 /**
  * Floating toolbar that appears when text is selected in the terminal.
@@ -13,6 +14,7 @@ export default function SelectionToolbar({
     onAddSnippet,
     onClose
 }) {
+    const t = useT();
     const toolbarRef = useRef(null);
 
     // Close when clicking outside
@@ -53,9 +55,9 @@ export default function SelectionToolbar({
             className="flex items-center gap-1 px-1.5 py-1 rounded-lg bg-white/95 dark:bg-surface-raised/95 backdrop-blur
                 border border-gray-200 dark:border-surface-control shadow-lg"
             role="toolbar"
-            aria-label="Selection actions"
+            aria-label={t('terminal.selection.actions')}
         >
-            <Tooltip label="复制">
+            <Tooltip label={t('terminal.selection.copy')}>
                 <button
                     type="button"
                     onClick={handleCopy}
@@ -67,7 +69,7 @@ export default function SelectionToolbar({
                 </button>
             </Tooltip>
 
-            <Tooltip label="添加到代码片段">
+            <Tooltip label={t('terminal.selection.addSnippet')}>
                 <button
                     type="button"
                     onClick={handleAddSnippet}

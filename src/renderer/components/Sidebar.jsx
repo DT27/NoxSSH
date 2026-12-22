@@ -4,6 +4,7 @@ import {
     SecurityIcon,
     Route02Icon,
     FlashIcon,
+    Bookmark01Icon,
     Archive02Icon,
     Settings01Icon,
 } from 'hugeicons-react';
@@ -30,6 +31,10 @@ const NAV_ITEMS = [
     {
         id: 'snippets',
         icon: <FlashIcon className="w-5 h-5" size={20} strokeWidth={1.5} />,
+    },
+    {
+        id: 'bookmarks',
+        icon: <Bookmark01Icon className="w-5 h-5" size={20} strokeWidth={1.5} />,
     },
     {
         id: 'logs',

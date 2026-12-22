@@ -1,32 +1,65 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Bookmark01Icon } from 'hugeicons-react';
 import Dialog, { DialogButton } from '../ui/Dialog';
 import Field from '../ui/Field';
 import SegmentedControl from '../ui/SegmentedControl';
+import Checkbox from '../ui/Checkbox';
 import { emptyPathBookmark, validatePathBookmark } from '../../lib/path-bookmarks';
 import { useT } from '../../i18n';
 
 /**
  * Add or edit a path bookmark: the path, an optional display name (the path's
  * tail is shown without one), and whether it is offered on every host or only
- * the one it was saved from.
+ * the one(s) it was saved from.
  *
- * Shared by the SFTP toolbar and the terminal palette, which is why the scope
- * choice only appears when a host is around to narrow to.
+ * Shared by the SFTP toolbar, the terminal palette and the bookmarks panel.
+ * The single-host callers pass `hostId`/`hostName` and get the simple choice;
+ * the panel passes `hosts` and gets a checklist so one bookmark can be scoped
+ * to several hosts.
  */
-export default function PathBookmarkDialog({ bookmark, hostId, hostName, onSave, onClose }) {
+export default function PathBookmarkDialog({ bookmark, hostId, hostName, hosts = [], onSave, onClose }) {
     const t = useT();
     const editing = Boolean(bookmark?.id);
+    const multiHost = Array.isArray(hosts) && hosts.length > 0;
+    const hostOptions = multiHost
+        ? hosts
+        : (hostId ? [{ id: hostId, name: hostName || hostId }] : []);
     const [draft, setDraft] = useState(() => bookmark
-        ? { name: bookmark.name || '', path: bookmark.path || '', hostIds: bookmark.hostIds || [] }
+        ? {
+            name: bookmark.name || '',
+            path: bookmark.path || '',
+            hostIds: [...(bookmark.hostIds || [])],
+        }
         : emptyPathBookmark());
+    const [scopeMode, setScopeMode] = useState(() => (
+        bookmark?.hostIds?.length ? 'specific' : 'all'
+    ));
     const [problem, setProblem] = useState('');
-    const scoped = draft.hostIds.length > 0;
 
     const change = (patch) => {
         setDraft(current => ({ ...current, ...patch }));
         setProblem('');
     };
+
+    const selectScope = (mode) => {
+        setScopeMode(mode);
+        setProblem('');
+        if (mode === 'all') {
+            setDraft(current => ({ ...current, hostIds: [] }));
+        } else if (draft.hostIds.length === 0 && !multiHost && hostId) {
+            setDraft(current => ({ ...current, hostIds: [hostId] }));
+        }
+    };
+
+    const toggleHost = useCallback((id) => {
+        setDraft(current => ({
+            ...current,
+            hostIds: current.hostIds.includes(id)
+                ? current.hostIds.filter(entry => entry !== id)
+                : [...current.hostIds, id],
+        }));
+        setProblem('');
+    }, []);
 
     const submit = async () => {
         const error = validatePathBookmark(draft);
@@ -34,11 +67,16 @@ export default function PathBookmarkDialog({ bookmark, hostId, hostName, onSave,
             setProblem(t('bookmarks.error.required'));
             return;
         }
+        if (scopeMode === 'specific' && draft.hostIds.length === 0) {
+            setProblem(t('bookmarks.dialog.noHostWarning'));
+            return;
+        }
+
         await onSave({
             ...bookmark,
             name: draft.name.trim(),
             path: draft.path.trim(),
-            hostIds: scoped && hostId ? [hostId] : [],
+            hostIds: scopeMode === 'specific' ? draft.hostIds : [],
         });
         onClose();
     };
@@ -82,19 +120,48 @@ export default function PathBookmarkDialog({ bookmark, hostId, hostName, onSave,
                     />
                 </Field>
 
-                {hostId && (
-                    <Field label={t('bookmarks.dialog.scope')}>
-                        <SegmentedControl
-                            ariaLabel={t('bookmarks.dialog.scope')}
-                            size="sm"
-                            value={scoped ? 'host' : 'all'}
-                            onChange={(value) => change({ hostIds: value === 'host' ? [hostId] : [] })}
-                            segments={[
-                                { value: 'all', label: t('bookmarks.dialog.scopeAll') },
-                                { value: 'host', label: hostName || t('bookmarks.dialog.scopeHost') },
-                            ]}
-                        />
-                    </Field>
+                {hostOptions.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                        <Field label={t('bookmarks.dialog.scope')}>
+                            <SegmentedControl
+                                ariaLabel={t('bookmarks.dialog.scope')}
+                                size="sm"
+                                value={scopeMode}
+                                onChange={selectScope}
+                                segments={multiHost
+                                    ? [
+                                        { value: 'all', label: t('bookmarks.dialog.scopeAll') },
+                                        { value: 'specific', label: t('bookmarks.dialog.scopeSpecific') },
+                                    ]
+                                    : [
+                                        { value: 'all', label: t('bookmarks.dialog.scopeAll') },
+                                        { value: 'specific', label: hostName || t('bookmarks.dialog.scopeHost') },
+                                    ]}
+                            />
+                        </Field>
+
+                        {multiHost && scopeMode === 'specific' && (
+                            <div className="max-h-56 overflow-y-auto rounded-xl border border-gray-200 dark:border-surface-control divide-y divide-gray-100 dark:divide-surface-control">
+                                {hostOptions.map(host => (
+                                    <Checkbox
+                                        key={host.id}
+                                        size="sm"
+                                        checked={draft.hostIds.includes(host.id)}
+                                        onChange={() => toggleHost(host.id)}
+                                        label={host.name}
+                                        description={`${host.username || ''}@${host.host || ''}`.replace(/^@/, '')}
+                                        className="w-full px-3 py-2 hover:bg-gray-50 dark:hover:bg-surface-base transition-colors"
+                                    />
+                                ))}
+                            </div>
+                        )}
+
+                        {scopeMode === 'specific' && draft.hostIds.length === 0 && (
+                            <p className="text-xs text-amber-600 dark:text-amber-500">
+                                {t('bookmarks.dialog.noHostWarning')}
+                            </p>
+                        )}
+                    </div>
                 )}
 
                 {problem && (

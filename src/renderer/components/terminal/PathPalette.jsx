@@ -226,7 +226,7 @@ export default function PathPalette({ hostId, hostName, cwd, onJump, onClose }) 
 
             {matches.length > 0 && (
                 <div className="px-3 py-1.5 border-t border-gray-100 dark:border-surface-control flex items-center justify-between text-[10px] text-gray-400 dark:text-neutral-500">
-                    <span>↑↓ move · ⏎ cd</span>
+                    <span>{t('bookmarks.palette.moveHint')}</span>
                     <span>{matches.length} / {bookmarks.length}</span>
                 </div>
             )}

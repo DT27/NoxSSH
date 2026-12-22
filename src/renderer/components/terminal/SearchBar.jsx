@@ -3,6 +3,7 @@ import { Search01Icon, ArrowUp01Icon, ArrowDown01Icon, Cancel01Icon } from 'huge
 import useEnter from '../../hooks/useEnter';
 import { PANE_OVERLAY_TOP } from '../../lib/layout';
 import Tooltip from '../ui/Tooltip';
+import { useT } from '../../i18n';
 
 /**
  * Find-in-scrollback for one terminal.
@@ -58,12 +59,13 @@ function isLight(color) {
 }
 
 const TOGGLES = [
-    { id: 'caseSensitive', label: 'Aa', title: 'Match case' },
-    { id: 'wholeWord', label: 'ab', title: 'Match whole word' },
-    { id: 'regex', label: '.*', title: 'Use regular expression' },
+    { id: 'caseSensitive', label: 'Aa', titleKey: 'terminal.search.matchCase' },
+    { id: 'wholeWord', label: 'ab', titleKey: 'terminal.search.wholeWord' },
+    { id: 'regex', label: '.*', titleKey: 'terminal.search.regex' },
 ];
 
 function SearchBar({ addon, background, onClose }) {
+    const t = useT();
     const inputRef = useRef(null);
 
     /** Fades in over the pane rather than appearing. See lib/enterMotion. */
@@ -165,11 +167,11 @@ function SearchBar({ addon, background, onClose }) {
     }, [search]);
 
     const counter = invalid
-        ? 'bad pattern'
+        ? t('terminal.search.badPattern')
         : !query
             ? ''
             : results.count === 0
-                ? 'no results'
+                ? t('terminal.search.noResults')
                 // The addon reports -1 for the active index once the highlight
                 // threshold is passed, so there is a count but nothing to be
                 // "of". Showing `0/1200` there would just be wrong.
@@ -195,9 +197,9 @@ function SearchBar({ addon, background, onClose }) {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder="Find in terminal"
+                placeholder={t('terminal.find')}
                 spellCheck={false}
-                aria-label="Find in terminal"
+                aria-label={t('terminal.find')}
                 className={`w-44 bg-transparent outline-none text-sm text-gray-900 dark:text-white
                     placeholder:text-gray-400 ${invalid ? 'text-red-500 dark:text-red-400' : ''}`}
             />
@@ -213,8 +215,8 @@ function SearchBar({ addon, background, onClose }) {
             </span>
 
             <div className="flex items-center gap-0.5 pl-1 ml-0.5 border-l border-gray-200 dark:border-surface-control">
-                {TOGGLES.map(({ id, label, title }) => (
-                    <Tooltip key={id} label={title}>
+                {TOGGLES.map(({ id, label, titleKey }) => (
+                    <Tooltip key={id} label={t(titleKey)}>
                         <button
                             type="button"
                             aria-pressed={options[id]}
@@ -232,7 +234,7 @@ function SearchBar({ addon, background, onClose }) {
             </div>
 
             <div className="flex items-center gap-0.5 pl-1 ml-0.5 border-l border-gray-200 dark:border-surface-control">
-                <Tooltip label="Previous match" hint="Shift+Enter">
+                <Tooltip label={t('terminal.search.previous')} hint="Shift+Enter">
                     <button
                         type="button"
                         onClick={() => step('previous')}
@@ -242,7 +244,7 @@ function SearchBar({ addon, background, onClose }) {
                         <ArrowUp01Icon size={14} strokeWidth={2.5} />
                     </button>
                 </Tooltip>
-                <Tooltip label="Next match" hint="Enter">
+                <Tooltip label={t('terminal.search.next')} hint="Enter">
                     <button
                         type="button"
                         onClick={() => step('next')}
@@ -252,7 +254,7 @@ function SearchBar({ addon, background, onClose }) {
                         <ArrowDown01Icon size={14} strokeWidth={2.5} />
                     </button>
                 </Tooltip>
-                <Tooltip label="Close" hint="Esc">
+                <Tooltip label={t('terminal.search.close')} hint="Esc">
                     <button
                         type="button"
                         onClick={close}

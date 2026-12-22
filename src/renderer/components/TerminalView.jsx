@@ -772,7 +772,7 @@ function TerminalView({
                 Promise.resolve(window.api.links?.open(uri))
                     .then((result) => {
                         if (result && !result.success) {
-                            toast.error(result.message || 'Could not open that link', toastOptions());
+                            toast.error(result.message || t('terminal.linkFailed'), toastOptions());
                         }
                     })
                     .catch(() => {});
@@ -1168,15 +1168,15 @@ function TerminalView({
             : await window.api.sessionLog.start(pane.id);
 
         if (!result?.success && !logging.recording) {
-            toast.error(result?.message || 'Could not start recording', toastOptions());
+            toast.error(result?.message || t('terminal.record.failed'), toastOptions());
         } else if (logging.recording) {
-            toast.success('Recording stopped', toastOptions());
+            toast.success(t('terminal.record.stopped'), toastOptions());
         } else {
-            toast.success(`Recording to ${result.fileName}`, toastOptions());
+            toast.success(t('terminal.record.recordTo', { file: result.fileName }), toastOptions());
         }
 
         refreshLogging();
-    }, [logging.recording, pane?.id, refreshLogging]);
+    }, [logging.recording, pane?.id, refreshLogging, t]);
 
     // Right-click pastes, the way PuTTY and mintty do. A selection is left
     // alone. Use Ctrl+Shift+C for that.
@@ -1198,9 +1198,9 @@ function TerminalView({
         });
 
         if (!result?.success) {
-            toast.error(result?.message || 'Screenshot failed', toastOptions());
+            toast.error(result?.message || t('terminal.screenshotFailed'), toastOptions());
         }
-    }, []);
+    }, [t]);
 
     if (!pane) return null;
 
@@ -1335,14 +1335,14 @@ function TerminalView({
     // chooser instead.
     const splitItems = [
         {
-            label: 'Split right',
+            label: t('terminal.splitRight'),
             hint: 'Alt+Shift+=',
             icon: <LayoutTwoColumnIcon size={14} strokeWidth={2} />,
             disabled: !canSplit,
             onSelect: () => onSplit?.('row', 'duplicate'),
         },
         {
-            label: 'Split down',
+            label: t('terminal.splitDown'),
             hint: 'Alt+Shift+-',
             icon: <LayoutTwoRowIcon size={14} strokeWidth={2} />,
             disabled: !canSplit,
@@ -1350,13 +1350,13 @@ function TerminalView({
         },
         { separator: true },
         {
-            label: 'Split right with…',
+            label: t('terminal.splitRightWith'),
             icon: <LayoutTwoColumnIcon size={14} strokeWidth={2} />,
             disabled: !canSplit,
             onSelect: () => onSplit?.('row', 'pick'),
         },
         {
-            label: 'Split down with…',
+            label: t('terminal.splitDownWith'),
             icon: <LayoutTwoRowIcon size={14} strokeWidth={2} />,
             disabled: !canSplit,
             onSelect: () => onSplit?.('column', 'pick'),
@@ -1370,7 +1370,7 @@ function TerminalView({
                 // A split tab spends its layout slot on zooming, so fullscreen
                 // lives here, and it is the layout that benefits from the extra
                 // room the most.
-                label: isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                label: isFullscreen ? t('terminal.exitFullscreen') : t('terminal.fullscreen'),
                 icon: isFullscreen
                     ? <Minimize01Icon size={14} strokeWidth={2} />
                     : <Maximize01Icon size={14} strokeWidth={2} />,
@@ -1393,18 +1393,18 @@ function TerminalView({
      */
     const broadcastItems = [
         {
-            label: 'Off (this pane only)',
+            label: t('terminal.broadcast.off'),
             icon: broadcast === 'off' ? <CommandLineIcon size={14} strokeWidth={2} /> : null,
             onSelect: () => onBroadcastChange?.('off'),
         },
         {
-            label: 'Every session in this tab',
+            label: t('terminal.broadcast.tab'),
             hint: 'Ctrl+Shift+B',
             icon: broadcast === 'tab' ? <Megaphone02Icon size={14} strokeWidth={2} /> : null,
             onSelect: () => onBroadcastChange?.('tab'),
         },
         {
-            label: 'Every session in the window',
+            label: t('terminal.broadcast.window'),
             icon: broadcast === 'window' ? <Megaphone02Icon size={14} strokeWidth={2} /> : null,
             onSelect: () => onBroadcastChange?.('window'),
         },
@@ -1415,8 +1415,8 @@ function TerminalView({
             key: 'broadcast',
             shed: 6,
             label: broadcast === 'off'
-                ? 'Send typing to one session'
-                : `Sending typing to ${broadcastCount} session${broadcastCount === 1 ? '' : 's'}`,
+                ? t('terminal.broadcast.oneSession')
+                : t('terminal.broadcast.sending', { count: broadcastCount }),
             icon: <Megaphone02Icon size={16} strokeWidth={2} />,
             // Held open as a state rather than a hover: the mode is dangerous
             // enough that the button should look engaged the whole time it is on.
@@ -1431,9 +1431,9 @@ function TerminalView({
             key: 'record',
             shed: 7,
             label: logging.recording
-                ? `Recording to ${logging.fileName}`
-                : 'Record this session to a file',
-            menuLabel: logging.recording ? 'Stop recording' : 'Start recording',
+                ? t('terminal.record.recordTo', { file: logging.fileName })
+                : t('terminal.record.record'),
+            menuLabel: logging.recording ? t('terminal.record.stop') : t('terminal.record.start'),
             icon: logging.recording
                 ? <StopCircleIcon size={16} strokeWidth={2} />
                 : <RecordIcon size={16} strokeWidth={2} />,
@@ -1450,8 +1450,8 @@ function TerminalView({
         {
             key: 'snippets',
             shed: 5,
-            label: isLive ? 'Snippets' : 'Connect to run a snippet',
-            menuLabel: 'Snippets',
+            label: isLive ? t('terminal.snippets') : t('terminal.snippetsConnect'),
+            menuLabel: t('terminal.snippets'),
             hint: isLive ? 'Ctrl+Shift+K' : undefined,
             icon: <FlashIcon size={16} strokeWidth={2} />,
             menuIcon: <FlashIcon size={14} strokeWidth={2} />,
@@ -1483,7 +1483,7 @@ function TerminalView({
         {
             key: 'find',
             shed: 4,
-            label: 'Find in terminal',
+            label: t('terminal.find'),
             hint: 'Ctrl+Shift+F',
             icon: <Search01Icon size={16} strokeWidth={2} />,
             menuIcon: <Search01Icon size={14} strokeWidth={2} />,
@@ -1494,7 +1494,7 @@ function TerminalView({
             // Least essential of the eight, so it is the first to fold away.
             key: 'screenshot',
             shed: 8,
-            label: 'Screenshot terminal',
+            label: t('terminal.screenshot'),
             icon: <Camera01Icon size={16} strokeWidth={2} />,
             menuIcon: <Camera01Icon size={14} strokeWidth={2} />,
             terminalOnly: true,
@@ -1506,7 +1506,7 @@ function TerminalView({
             // be a menu opening off the edge of a pane a few hundred pixels wide.
             key: 'split',
             shed: 3,
-            label: 'Split pane',
+            label: t('terminal.splitPane'),
             icon: <LayoutTwoColumnIcon size={16} strokeWidth={2} />,
             menu: splitItems,
         },
@@ -1517,7 +1517,7 @@ function TerminalView({
             shed: 2,
             ...(isSplit
                 ? {
-                    label: isZoomed ? 'Restore pane' : 'Zoom pane',
+                    label: isZoomed ? t('terminal.restorePane') : t('terminal.zoomPane'),
                     hint: 'Alt+Shift+Z',
                     icon: isZoomed
                         ? <ArrowShrink01Icon size={16} strokeWidth={2} />
@@ -1528,7 +1528,7 @@ function TerminalView({
                     onSelect: () => onToggleZoom?.(),
                 }
                 : {
-                    label: isFullscreen ? 'Exit fullscreen' : 'Fullscreen',
+                    label: isFullscreen ? t('terminal.exitFullscreen') : t('terminal.fullscreen'),
                     icon: isFullscreen
                         ? <Minimize01Icon size={16} strokeWidth={2} />
                         : <Maximize01Icon size={16} strokeWidth={2} />,
@@ -1657,7 +1657,7 @@ function TerminalView({
                         <span
                             className="shrink-0 text-[10px] font-semibold tabular-nums
                                 text-gray-400 dark:text-gray-500"
-                            title={`Session ${ordinal} on this host`}
+                            title={t('terminal.sessionOrdinal', { ordinal })}
                         >
                             #{ordinal}
                         </span>
@@ -1738,7 +1738,7 @@ function TerminalView({
                             says which host it is. */}
                         {!desktopOnly && !bmcOnly && (sshHost || hasDesktop || hasBmc) && (
                         <SegmentedControl
-                            ariaLabel="Terminal view"
+                            ariaLabel={t('terminal.view')}
                             size={narrow ? 'sm' : 'md'}
                             value={viewMode}
                             onChange={(next) => {
@@ -1779,7 +1779,7 @@ function TerminalView({
                                     // segment reading "SSH" on a serial console
                                     // is worse than no label at all.
                                     label: compact ? null : protocolLabel(pane?.host?.protocol),
-                                    title: 'Shell session',
+                                    title: t('terminal.viewShell'),
                                     icon: <CommandLineIcon size={13} strokeWidth={2.25} />,
                                 },
                                 ]),
@@ -1801,9 +1801,9 @@ function TerminalView({
                                 },
                                 {
                                     value: 'tunnels',
-                                    label: compact ? null : 'Tunnels',
+                                    label: compact ? null : t('terminal.viewTunnels'),
                                     icon: <ArrowDataTransferHorizontalIcon size={13} strokeWidth={2.25} />,
-                                    title: 'Port forwarding',
+                                    title: t('terminal.viewPortForwarding'),
                                     // Forwards outlive a glance at the terminal,
                                     // so the count is shown here, and a failure
                                     // is worth noticing without opening the panel.
@@ -1817,12 +1817,12 @@ function TerminalView({
                                 // nothing.
                                 ...(hasDesktop ? [{
                                     value: 'desktop',
-                                    label: compact ? null : 'Desktop',
+                                    label: compact ? null : t('terminal.viewDesktop'),
                                     icon: <ComputerIcon size={13} strokeWidth={2.25} />,
                                     disabled: !desktopReady,
                                     title: desktopReady
-                                        ? (isRdp ? 'Windows remote desktop' : 'Remote desktop')
-                                        : 'Connect over SSH to reach the desktop',
+                                        ? (isRdp ? t('terminal.viewWindowsDesktop') : t('terminal.viewRemoteDesktop'))
+                                        : t('terminal.viewDesktopNeedsSsh'),
                                 }] : []),
                                 // Never disabled, unlike the desktop. A service
                                 // processor is reachable when the machine in
@@ -1833,7 +1833,7 @@ function TerminalView({
                                     value: 'bmc',
                                     label: compact ? null : 'IPMI',
                                     icon: <CpuIcon size={13} strokeWidth={2.25} />,
-                                    title: 'The service processor’s web interface',
+                                    title: t('terminal.viewBmcTitle'),
                                 }] : []),
                             ]}
                         />
@@ -1849,7 +1849,7 @@ function TerminalView({
                             // Wide enough and the button says it itself; the
                             // label is only there for the icon-only state.
                             <Tooltip
-                                label={connection.status === 'waiting' ? 'Retry now' : 'Reconnect'}
+                                label={connection.status === 'waiting' ? t('session.retryNow') : t('terminal.reconnect')}
                                 enabled={narrow}
                             >
                                 <button
@@ -1857,7 +1857,7 @@ function TerminalView({
                                     onClick={connection.reconnectNow}
                                 >
                                     <Refresh01Icon size={13} strokeWidth={2.5} />
-                                    {!narrow && (connection.status === 'waiting' ? 'Retry now' : 'Reconnect')}
+                                    {!narrow && (connection.status === 'waiting' ? t('session.retryNow') : t('terminal.reconnect'))}
                                 </button>
                             </Tooltip>
                         )}
@@ -1904,7 +1904,7 @@ function TerminalView({
                         pane cannot afford. */}
                     {overflowItems.length > 0 && (
                         <MenuButton
-                            title="More actions"
+                            title={t('terminal.moreActions')}
                             icon={<Menu01Icon size={16} strokeWidth={2} />}
                             active={isZoomed && folded.has('layout')}
                             items={overflowItems}

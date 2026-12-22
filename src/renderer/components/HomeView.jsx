@@ -3,6 +3,7 @@ import HostsPanel from './HostsPanel';
 import KeychainPanel from './KeychainPanel';
 import ProxiesPanel from './ProxiesPanel';
 import SnippetsPanel from './SnippetsPanel';
+import PathBookmarksPanel from './PathBookmarksPanel';
 import LogsPanel from './LogsPanel';
 import SettingsPanel from './settings/SettingsPanel';
 
@@ -114,6 +115,10 @@ function HomeView({
 
             {activeNav === 'snippets' && (
                 <SnippetsPanel isActive={isActive} reachedForPage={reachedForPage} allHosts={allHosts} />
+            )}
+
+            {activeNav === 'bookmarks' && (
+                <PathBookmarksPanel isActive={isActive} reachedForPage={reachedForPage} allHosts={allHosts} />
             )}
 
             {activeNav === 'logs' && (

@@ -14,6 +14,7 @@ import Tooltip from '../ui/Tooltip';
 import SnippetDialog from './SnippetDialog';
 import ContextMenu from '../ui/ContextMenu';
 import { PencilEdit02Icon, Delete02Icon } from 'hugeicons-react';
+import { useT } from '../../i18n';
 
 /**
  * Pick a snippet and put it in the terminal.
@@ -44,6 +45,7 @@ const preview = (command) => {
 };
 
 function SnippetRow({ snippet, body, steps, broken, active, onPick, onHover, onContextMenu }) {
+    const t = useT();
     const ref = useRef(null);
 
     useEffect(() => {
@@ -75,22 +77,24 @@ function SnippetRow({ snippet, body, steps, broken, active, onPick, onHover, onC
 
                 {isPackage(snippet) && (
                     <Tooltip label={broken
-                        ? 'A step points at a snippet that no longer exists'
-                        : `${steps} step${steps === 1 ? '' : 's'}, ${snippet.chain ? 'stopping at the first failure' : 'one after another'}`}>
+                        ? t('snippets.palette.stepsBroken')
+                        : snippet.chain
+                            ? t('snippets.palette.stepsChain')
+                            : t('snippets.palette.stepsSequence')}>
                         <span className={`shrink-0 text-[9px] uppercase tracking-wide px-1 py-px rounded border ${broken
                             ? 'text-red-600 dark:text-red-400 border-red-300/60 dark:border-red-500/40'
                             : 'text-gray-500 dark:text-neutral-400 border-gray-300/70 dark:border-surface-control'}`}>
-                            {broken ? 'broken' : `${steps} steps`}
+                            {broken ? t('snippets.palette.broken') : t('snippets.palette.steps', { count: steps })}
                         </span>
                     </Tooltip>
                 )}
 
                 {snippet.runImmediately && (
-                    <Tooltip label="Runs as soon as it is inserted">
+                    <Tooltip label={t('snippets.palette.runsTooltip')}>
                         <span
                             className="shrink-0 text-[9px] uppercase tracking-wide px-1 py-px rounded text-amber-600 dark:text-amber-500 border border-amber-300/60 dark:border-amber-500/40"
                         >
-                            runs
+                            {t('snippets.palette.runs')}
                         </span>
                     </Tooltip>
                 )}
@@ -112,6 +116,7 @@ function SnippetRow({ snippet, body, steps, broken, active, onPick, onHover, onC
 }
 
 export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) {
+    const t = useT();
     const { snippets, loading, save, refresh, remove } = useSnippets();
     const [query, setQuery] = useState('');
     const [activeIndex, setActiveIndex] = useState(0);
@@ -196,7 +201,7 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
         const { snippet, text, broken } = entry;
 
         if (broken) {
-            setProblem(`"${snippet.name}" has a step whose snippet was deleted. Fix it in the Snippets panel.`);
+            setProblem(t('snippets.palette.brokenStep', { name: snippet.name }));
             return;
         }
 
@@ -208,7 +213,7 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
 
         setValues(Object.fromEntries(names.map(name => [name, ''])));
         setFilling({ snippet, names, text });
-    }, [send]);
+    }, [send, t]);
 
     const confirmFill = useCallback(() => {
         if (!filling) return;
@@ -257,19 +262,19 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
         if (!contextMenu) return [];
         return [
             {
-                label: '编辑',
+                label: t('common.edit'),
                 icon: <PencilEdit02Icon size={16} strokeWidth={2} />,
                 onClick: handleEdit
             },
             { type: 'separator' },
             {
-                label: '删除',
+                label: t('common.delete'),
                 icon: <Delete02Icon size={16} strokeWidth={2} />,
                 onClick: handleDelete,
                 danger: true
             }
         ];
-    }, [contextMenu, handleEdit, handleDelete]);
+    }, [contextMenu, handleEdit, handleDelete, t]);
 
     // Close context menu when clicking outside
     useEffect(() => {
@@ -339,13 +344,13 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
                 border border-gray-200 dark:border-surface-control shadow-xl
                 overflow-hidden"
             role="dialog"
-            aria-label="Snippets"
+            aria-label={t('nav.snippets')}
             onKeyDown={handleKeyDown}
         >
             {filling ? (
                 <>
                     <div className="flex items-center gap-2 px-2 h-10 border-b border-gray-100 dark:border-surface-control">
-                        <Tooltip label="Back to the list" hint="Esc">
+                        <Tooltip label={t('snippets.palette.back')} hint="Esc">
                             <button
                                 type="button"
                                 onClick={() => setFilling(null)}
@@ -387,21 +392,23 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
                         {unanswered.length > 0 && (
                             <p className="text-[11px] text-amber-600 dark:text-amber-500 mt-1.5">
                                 {unanswered.length === 1
-                                    ? `${unanswered[0]} is empty and will be left as written.`
-                                    : `${unanswered.length} values are empty and will be left as written.`}
+                                    ? t('snippets.palette.emptyValueOne', { name: unanswered[0] })
+                                    : t('snippets.palette.emptyValues', { count: unanswered.length })}
                             </p>
                         )}
 
                         <div className="flex items-center justify-between gap-3 mt-2.5">
                             <span className="text-[11px] text-gray-400 dark:text-neutral-500">
-                                Esc to go back
+                                {t('snippets.palette.escBack')}
                             </span>
                             <button
                                 type="button"
                                 onClick={confirmFill}
                                 className="px-3 py-1.5 rounded-lg bg-gray-900 dark:bg-white text-white dark:text-black text-[13px] font-semibold hover:opacity-90 active:scale-95 transition-all"
                             >
-                                {filling.snippet.runImmediately ? 'Insert and run' : 'Insert'}
+                                {filling.snippet.runImmediately
+                                    ? t('snippets.palette.insertAndRun')
+                                    : t('snippets.palette.insert')}
                             </button>
                         </div>
                     </div>
@@ -414,12 +421,14 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
                             ref={inputRef}
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder={hostName ? `Snippet for ${hostName}` : 'Run a snippet'}
+                            placeholder={hostName
+                                ? t('snippets.palette.searchHost', { host: hostName })
+                                : t('snippets.palette.runPlaceholder')}
                             spellCheck={false}
-                            aria-label="Search snippets"
+                            aria-label={t('snippets.search')}
                             className="flex-1 bg-transparent outline-none text-sm text-gray-900 dark:text-white placeholder:text-gray-400"
                         />
-                        <Tooltip label="新增代码片段">
+                        <Tooltip label={t('snippets.newSnippet')}>
                             <button
                                 type="button"
                                 onClick={() => setEditing(true)}
@@ -436,17 +445,17 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
                     <div className="p-1.5 overflow-y-auto">
                         {loading ? (
                             <p className="px-3 py-6 text-center text-[13px] text-gray-500 dark:text-gray-400">
-                                Loading…
+                                {t('common.loading')}
                             </p>
                         ) : matches.length === 0 ? (
                             <div className="px-4 py-6 text-center">
                                 <p className="text-[13px] font-medium text-gray-700 dark:text-gray-300">
-                                    {snippets.length === 0 ? 'No snippets yet' : 'Nothing matches'}
+                                    {snippets.length === 0 ? t('snippets.empty') : t('common.noMatchesTitle')}
                                 </p>
                                 <p className="text-[11px] text-gray-500 dark:text-neutral-500 mt-1">
                                     {snippets.length === 0
-                                        ? 'Save the commands you retype in the Snippets panel.'
-                                        : 'No snippet on this host matches what you typed.'}
+                                        ? t('snippets.emptyNote')
+                                        : t('snippets.palette.noMatchesNote')}
                                 </p>
                             </div>
                         ) : (
@@ -477,8 +486,8 @@ export default function SnippetPalette({ hostId, hostName, onInsert, onClose }) 
 
                     {matches.length > 0 && (
                         <div className="px-3 py-1.5 border-t border-gray-100 dark:border-surface-control flex items-center justify-between text-[10px] text-gray-400 dark:text-neutral-500">
-                            <span>↑↓ move · ⏎ insert</span>
-                            <span>{matches.length} of {snippets.length}</span>
+                            <span>{t('snippets.palette.moveHint')}</span>
+                            <span>{t('snippets.palette.range', { shown: matches.length, total: snippets.length })}</span>
                         </div>
                     )}
                 </>

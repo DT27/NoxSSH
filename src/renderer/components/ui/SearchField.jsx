@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Cancel01Icon, Search01Icon } from 'hugeicons-react';
 import { FIELD_CLASS } from './Field';
+import { useT } from '../../i18n';
 
 /**
  * The search field at the head of a collection page.
@@ -25,8 +26,11 @@ const SearchField = forwardRef(function SearchField({
     onChange,
     onKeyDown,
     ariaLabel,
-    placeholder = 'Search…',
+    placeholder,
 }, ref) {
+    const t = useT();
+    const resolvedPlaceholder = placeholder || t('common.search');
+
     return (
         <div className="relative flex-1 min-w-[180px]">
             <Search01Icon
@@ -40,7 +44,7 @@ const SearchField = forwardRef(function SearchField({
                 value={value}
                 onChange={(event) => onChange(event.target.value)}
                 onKeyDown={onKeyDown}
-                placeholder={placeholder}
+                placeholder={resolvedPlaceholder}
                 spellCheck={false}
                 aria-label={ariaLabel}
                 className={`${FIELD_CLASS} h-9 pl-9 pr-8`}
@@ -48,7 +52,7 @@ const SearchField = forwardRef(function SearchField({
             {value && (
                 <button
                     type="button"
-                    aria-label="Clear search"
+                    aria-label={t('common.clearSearch')}
                     onClick={() => onChange('')}
                     className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 flex items-center justify-center
                         rounded-md text-gray-400 hover:text-gray-900 dark:hover:text-white
