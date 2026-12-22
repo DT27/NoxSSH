@@ -3,6 +3,10 @@ const path = require("path");
 const fs = require("fs");
 const { normalizeTunnels } = require("./tunnel-config");
 const { normalizeSnippet, normalizeSnippets } = require("./snippet-config");
+const {
+  normalizePathBookmark,
+  normalizePathBookmarks,
+} = require("./path-bookmark-config");
 const { normalizeDesktop } = require("./desktop-config");
 const { normalizeBmc } = require("./bmc-config");
 const {
@@ -78,6 +82,7 @@ function emptyStore() {
     folders: [],
     keys: [],
     snippets: [],
+    pathBookmarks: [],
     proxies: [],
     // Host deletion tombstones: id -> the ISO instant the deletion happened.
     // Travel with every snapshot and backup so a deletion survives the merges
@@ -446,6 +451,7 @@ function loadFromDisk() {
       // Added after v2 shipped. A store written before then simply has
       // none, which needs no migration: the collection starts empty.
       snippets: parsed.snippets || [],
+      pathBookmarks: parsed.pathBookmarks || [],
       proxies: parsed.proxies || [],
       // Same story for the tombstones: a store from before them has none,
       // which only means nothing has been deleted yet.
@@ -1963,6 +1969,66 @@ function deleteSnippet(snippetId) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Path bookmarks
+ *
+ * Same shape of life as the snippets: a global collection narrowed by
+ * `hostIds` when one really is specific to a few hosts. A bookmark is a
+ * remote path the SFTP browser can jump to and a terminal can `cd` into,
+ * so it is offered wherever that path could be used.
+ * ------------------------------------------------------------------ */
+
+function getPathBookmarks() {
+  return normalizePathBookmarks(load().pathBookmarks);
+}
+
+function savePathBookmark(bookmark) {
+  const store = load();
+  const record = normalizePathBookmark(bookmark);
+  const index = store.pathBookmarks.findIndex(
+    (entry) => entry.id === record.id
+  );
+  const existing = index >= 0 ? store.pathBookmarks[index] : {};
+
+  if (index >= 0) store.pathBookmarks[index] = record;
+  else store.pathBookmarks.push(record);
+
+  persist();
+
+  const changes = activity.diff(existing, record);
+  if (index < 0 || changes.length > 0) {
+    activity.record({
+      category: "data",
+      action: index < 0 ? "pathBookmark.create" : "pathBookmark.update",
+      target: record.name || record.id,
+      changes: index < 0 ? [] : changes,
+    });
+  }
+
+  return record;
+}
+
+function deletePathBookmark(bookmarkId) {
+  const store = load();
+  const removed = store.pathBookmarks.find(
+    (entry) => entry.id === bookmarkId
+  );
+  store.pathBookmarks = store.pathBookmarks.filter(
+    (entry) => entry.id !== bookmarkId
+  );
+  persist();
+
+  if (removed) {
+    activity.record({
+      category: "data",
+      action: "pathBookmark.delete",
+      target: removed.name || bookmarkId,
+    });
+  }
+
+  return true;
+}
+
+/* ------------------------------------------------------------------ *
  * Backup
  * ------------------------------------------------------------------ */
 
@@ -1995,6 +2061,7 @@ function exportAll() {
     folders: store.folders.map((folder) => ({ ...folder })),
     keys: store.keys.map(withSecrets),
     snippets: normalizeSnippets(store.snippets),
+    pathBookmarks: normalizePathBookmarks(store.pathBookmarks),
     // A host that connects through a proxy is not restorable without the
     // proxy, so the collection travels with the rest of the setup. Written
     // out field by field rather than through `withSecrets`, because
@@ -2118,6 +2185,10 @@ function importAll(payload, { overwrite = false } = {}) {
       overwrite,
       prepare: normalizeSnippet,
     }),
+    pathBookmarks: mergeCollection(store.pathBookmarks, payload?.pathBookmarks, {
+      overwrite,
+      prepare: normalizePathBookmark,
+    }),
     // Normalised on the way in like the tunnel and desktop blocks are, and
     // for the same reason: a backup is a file a person can edit, and these
     // records decide where a socket is opened.
@@ -2183,6 +2254,7 @@ function previewImport(payload) {
     folders: count(payload?.folders, store.folders),
     keys: count(payload?.keys, store.keys),
     snippets: count(payload?.snippets, store.snippets),
+    pathBookmarks: count(payload?.pathBookmarks, store.pathBookmarks),
     proxies: count(payload?.proxies, store.proxies),
   };
 }
@@ -2247,4 +2319,7 @@ module.exports = {
   getSnippets,
   saveSnippet,
   deleteSnippet,
+  getPathBookmarks,
+  savePathBookmark,
+  deletePathBookmark,
 };

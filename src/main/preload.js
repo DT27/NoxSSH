@@ -143,6 +143,15 @@ contextBridge.exposeInMainWorld("api", {
     remove: (snippetId) => ipcRenderer.invoke("delete-snippet", snippetId),
   },
 
+  // Saved remote paths: the SFTP browser jumps to one and a terminal session
+  // `cd`s into it. No secrets — a path is not one.
+  pathBookmarks: {
+    list: () => ipcRenderer.invoke("get-path-bookmarks"),
+    save: (bookmark) => ipcRenderer.invoke("save-path-bookmark", bookmark),
+    remove: (bookmarkId) =>
+      ipcRenderer.invoke("delete-path-bookmark", bookmarkId),
+  },
+
   /**
    * Saved proxies: SOCKS5, SOCKS4 and HTTP CONNECT servers a host can be
    * dialled through, whatever it speaks once it is connected.
@@ -314,6 +323,8 @@ contextBridge.exposeInMainWorld("api", {
 
     // Fired when a completed transfer may have changed the remote tree.
     onChanged: (callback) => subscribe("sftp-changed", callback),
+    // Progress of long-running copy / duplicate / delete operations.
+    onOperationProgress: (callback) => subscribe("sftp-operation-progress", callback),
   },
 
   transfers: {

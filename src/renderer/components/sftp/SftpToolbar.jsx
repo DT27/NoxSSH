@@ -15,6 +15,7 @@ import {
     ViewIcon,
     ViewOffSlashIcon,
     Cancel01Icon,
+    Bookmark01Icon,
 } from 'hugeicons-react';
 import { breadcrumbFor } from '../../lib/remote-path';
 import { useT } from '../../i18n';
@@ -154,6 +155,7 @@ function SftpToolbar({
     onDelete,
     onToggleHidden,
     onFilterChange,
+    onOpenBookmarks,
 }) {
     const t = useT();
 
@@ -191,6 +193,12 @@ function SftpToolbar({
             <Divider />
 
             <PathBar path={path} onNavigate={onNavigate} onSubmitPath={onSubmitPath} />
+
+            <IconButton
+                icon={<Bookmark01Icon size={16} strokeWidth={2} />}
+                title={t('bookmarks.toolbarTitle')}
+                onClick={onOpenBookmarks}
+            />
 
             <Divider />
 

@@ -21,13 +21,17 @@ import {
     Alert02Icon,
     HardDriveIcon,
     ArchiveIcon,
+    Bookmark01Icon,
+    Add01Icon,
 } from 'hugeicons-react';
 
 import { useSftp } from '../hooks/useSftp';
 import { useTransfers } from '../hooks/useTransfers';
+import { usePathBookmarks } from '../hooks/usePathBookmarks';
 import { joinRemote, isInside } from '../lib/remote-path';
+import { filterBookmarks } from '../lib/path-bookmarks';
 import { formatSize } from '../lib/format';
-import { toastOptions } from '../lib/toast';
+import { toastOptions, toastStyle } from '../lib/toast';
 import { useT } from '../i18n';
 
 import SftpToolbar from './sftp/SftpToolbar';
@@ -38,6 +42,7 @@ import ConfirmDialog from './ui/ConfirmDialog';
 import ConflictDialog from './sftp/ConflictDialog';
 import PermissionsModal from './sftp/PermissionsModal';
 import PropertiesModal from './sftp/PropertiesModal';
+import PathBookmarkDialog from './sftp/PathBookmarkDialog';
 
 const SORT_STORAGE_KEY = 'sftp.sort';
 const HIDDEN_STORAGE_KEY = 'sftp.showHidden';
@@ -73,7 +78,18 @@ function droppedPaths(event) {
         .filter(Boolean);
 }
 
-function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
+/** The name a copy of `name` gets when the server avoids a collision. */
+function nextCopyName(name, taken) {
+    const dot = name.lastIndexOf('.');
+    const extension = dot > 0 ? name.slice(dot) : '';
+    const stem = extension ? name.slice(0, -extension.length) : name;
+
+    let index = 2;
+    while (taken.has(`${stem} (${index})${extension}`)) index++;
+    return `${stem} (${index})${extension}`;
+}
+
+function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0, hostId = null, hostName = '' }) {
     const t = useT();
     const {
         path, homePath, entries, loading, ready, initError, disk,
@@ -88,6 +104,9 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     const [selection, setSelection] = useState(() => new Set());
     const [focusedIndex, setFocusedIndex] = useState(-1);
     const [anchorIndex, setAnchorIndex] = useState(-1);
+    // Entry names to select and scroll to once the listing reloads after a
+    // file operation (compress, extract, rename, paste, …).
+    const [revealTarget, setRevealTarget] = useState(null);
 
     const [sort, setSort] = useState(() => readStored(SORT_STORAGE_KEY, { key: 'name', direction: 'asc' }));
     const [filter, setFilter] = useState('');
@@ -98,6 +117,8 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     const [draft, setDraft] = useState(null); // { type: 'folder' | 'file', value }
 
     const [contextMenu, setContextMenu] = useState(null);
+    const [bookmarkMenu, setBookmarkMenu] = useState(null);
+    const [bookmarkDialog, setBookmarkDialog] = useState(null);
     const [confirmState, setConfirmState] = useState(null);
     const [permissionsFor, setPermissionsFor] = useState(null);
     const [propertiesFor, setPropertiesFor] = useState(null);
@@ -112,6 +133,8 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     const draftInputRef = useRef(null);
     // Enter commits and then the field blurs, which would commit a second time.
     const committing = useRef(false);
+    // The toast currently showing copy/delete progress, updated in place.
+    const progressToastRef = useRef(null);
     // Inline editors commit on blur. Escape has to cancel *before* the field
     // unmounts, so the pending edit is tracked in a ref the blur handler can
     // see, because reading React state there would still show the cancelled edit.
@@ -157,6 +180,30 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
 
     const focusedEntry = focusedIndex >= 0 ? visibleEntries[focusedIndex] : null;
 
+    const revealEntries = useCallback((names) => {
+        const list = (Array.isArray(names) ? names : [names]).filter(Boolean);
+        if (list.length === 0) return;
+        setRevealTarget({ names: list, nonce: Date.now() });
+    }, []);
+
+    // Applied after the refreshed listing is rendered: the row is selected and
+    // the table scrolls it into view via focusedIndex.
+    useEffect(() => {
+        if (!revealTarget) return;
+
+        const matches = [];
+        visibleEntries.forEach((entry, index) => {
+            if (revealTarget.names.includes(entry.name)) matches.push({ name: entry.name, index });
+        });
+
+        setRevealTarget(null);
+        if (matches.length === 0) return;
+
+        setSelection(new Set(matches.map(match => match.name)));
+        setFocusedIndex(matches[0].index);
+        setAnchorIndex(matches[0].index);
+    }, [revealTarget, visibleEntries]);
+
     const pathOf = useCallback((entry) => joinRemote(path, entry.name), [path]);
 
     /* -------------------------------------------------------------- *
@@ -181,6 +228,7 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
         setSelection(new Set());
         setFocusedIndex(-1);
         setAnchorIndex(-1);
+        setRevealTarget(null);
         renamingRef.current = null;
         setRenaming(null);
         draftRef.current = null;
@@ -194,10 +242,35 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
 
     // A finished upload changed the tree we are looking at.
     useEffect(() => window.api.sftp.onChanged((payload) => {
-        if (payload.tabId === tabId && payload.direction === 'upload') {
-            refresh({ silent: true });
-        }
-    }), [tabId, refresh]);
+        if (payload.tabId !== tabId || payload.direction !== 'upload') return;
+        refresh({ silent: true }).then(() => {
+            const destination = payload.destination || '';
+            const slash = destination.lastIndexOf('/');
+            const dir = slash > 0 ? destination.slice(0, slash) : '/';
+            if (slash >= 0 && dir === path) revealEntries([destination.slice(slash + 1)]);
+        });
+    }), [tabId, path, refresh, revealEntries]);
+
+    // Copy / duplicate / delete progress updates the pending toast in place.
+    useEffect(() => window.api.sftp.onOperationProgress((payload) => {
+        if (payload?.tabId !== tabId) return;
+        const current = progressToastRef.current;
+        if (!current || current.type !== payload.type) return;
+
+        const total = payload.total || 0;
+        const done = payload.done || 0;
+        const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        const message = total > 0
+            ? t(payload.type === 'copy' ? 'sftp.progress.copying' : 'sftp.progress.deleting', {
+                name: payload.name || current.name || '',
+                done,
+                total,
+                percent,
+            })
+            : current.label;
+
+        toast.loading(message, { id: current.id, style: toastStyle(), duration: Infinity });
+    }), [tabId, t]);
 
     useEffect(() => window.api.remoteEdit.onStatus((status) => {
         if (status.tabId !== tabId) return;
@@ -376,15 +449,134 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     }, [openTyped, t]);
 
     /* -------------------------------------------------------------- *
+     * Path bookmarks
+     *
+     * Saved remote paths, offered scoped to this session's host (an empty
+     * hostIds travels everywhere). Picking one is a plain navigation; the
+     * delete button sits next to each row so tidying the list costs no
+     * round trip to a settings page.
+     * -------------------------------------------------------------- */
+
+    const { bookmarks, save: saveBookmark, remove: removeBookmark } = usePathBookmarks();
+
+    const openBookmarkMenu = useCallback((event) => {
+        const rect = event.currentTarget.getBoundingClientRect();
+        setBookmarkMenu({ x: rect.left, y: rect.bottom + 4 });
+    }, []);
+
+    const availableBookmarks = useMemo(
+        () => filterBookmarks(bookmarks, { hostId }),
+        [bookmarks, hostId]
+    );
+
+    const handleSaveBookmark = useCallback(async (record) => {
+        const saved = await saveBookmark(record);
+        toast.success(
+            t('bookmarks.toast.saved', { name: saved?.name || record.name }),
+            toastOptions({ duration: 2000 })
+        );
+    }, [saveBookmark, t]);
+
+    const handleRemoveBookmark = useCallback(async (bookmark) => {
+        await removeBookmark(bookmark.id);
+        toast.success(
+            t('bookmarks.toast.removed', { name: bookmark.name }),
+            toastOptions({ duration: 2000 })
+        );
+    }, [removeBookmark, t]);
+
+    const bookmarkMenuItems = useMemo(() => {
+        if (!bookmarkMenu) return [];
+
+        const items = [{ type: 'heading', label: t('bookmarks.menu.heading') }];
+
+        if (availableBookmarks.length === 0) {
+            items.push({
+                type: 'custom',
+                key: 'bookmarks-empty',
+                render: () => (
+                    <p className="px-2 py-1.5 text-xs text-gray-400 dark:text-neutral-500 max-w-[240px]">
+                        {t('bookmarks.menu.empty')}
+                    </p>
+                ),
+            });
+        }
+
+        for (const bookmark of availableBookmarks) {
+            items.push({
+                type: 'custom',
+                key: `bookmark-${bookmark.id}`,
+                render: (close) => (
+                    <div className="flex items-center rounded-lg hover:bg-gray-100 dark:hover:bg-surface-control">
+                        <button
+                            type="button"
+                            onClick={() => { close(); navigate(bookmark.path); }}
+                            title={bookmark.path}
+                            className="flex-1 min-w-0 flex flex-col items-start px-2.5 py-1.5 text-left"
+                        >
+                            <span className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate max-w-full">
+                                {bookmark.name}
+                            </span>
+                            <span className="text-[10px] font-mono text-gray-400 dark:text-neutral-500 truncate max-w-full">
+                                {bookmark.path}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                handleRemoveBookmark(bookmark);
+                            }}
+                            title={t('bookmarks.menu.delete')}
+                            aria-label={t('bookmarks.menu.delete')}
+                            className="shrink-0 w-7 h-7 mr-1 flex items-center justify-center rounded-md text-gray-400 hover:text-red-600 dark:hover:text-red-400 transition-colors"
+                        >
+                            <Delete02Icon size={13} strokeWidth={2} />
+                        </button>
+                    </div>
+                ),
+            });
+        }
+
+        items.push({ type: 'separator' });
+        items.push({
+            label: t('bookmarks.menu.bookmarkCurrent'),
+            icon: <Bookmark01Icon size={15} />,
+            onClick: () => setBookmarkDialog({ bookmark: { name: '', path, hostIds: [] } }),
+        });
+        items.push({
+            label: t('bookmarks.menu.new'),
+            icon: <Add01Icon size={15} />,
+            onClick: () => setBookmarkDialog({ bookmark: null }),
+        });
+        return items;
+    }, [bookmarkMenu, availableBookmarks, path, navigate, handleRemoveBookmark, t]);
+
+    /* -------------------------------------------------------------- *
      * Mutations
      * -------------------------------------------------------------- */
 
-    const runAndRefresh = useCallback(async (action, successMessage) => {
-        const result = await action();
+    const runAndRefresh = useCallback(async (action, successMessage, options = {}) => {
+        const { toastId } = options;
+        const toastBase = toastId ? { id: toastId } : {};
+        let result;
+        try {
+            result = await action();
+        } catch (error) {
+            result = { success: false, message: error?.message || t('sftp.error.operationFailed') };
+        }
         if (result?.success === false) {
-            toast.error(result.message || t('sftp.error.operationFailed'), toastOptions({ duration: 6000 }));
+            toast.error(result.message || t('sftp.error.operationFailed'), {
+                ...toastBase,
+                ...toastOptions({ duration: 6000 }),
+            });
         } else if (successMessage) {
-            toast.success(successMessage, toastOptions({ duration: 2000 }));
+            toast.success(successMessage, {
+                ...toastBase,
+                ...toastOptions({ duration: 2000 }),
+            });
+        } else if (toastId) {
+            toast.remove(toastId);
         }
         await refresh({ silent: true });
         return result;
@@ -418,14 +610,15 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
 
         committing.current = true;
         try {
-            await runAndRefresh(
+            const result = await runAndRefresh(
                 () => window.api.sftp.rename(tabId, joinRemote(path, original), joinRemote(path, next)),
                 t('sftp.toast.renamed', { name: next })
             );
+            if (result?.success !== false) revealEntries([next]);
         } finally {
             committing.current = false;
         }
-    }, [renameValue, tabId, path, runAndRefresh, t]);
+    }, [renameValue, tabId, path, runAndRefresh, revealEntries, t]);
 
     const startDraft = useCallback((type) => {
         const next = { type, value: '' };
@@ -463,17 +656,17 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
         committing.current = true;
         try {
             const target = joinRemote(path, name);
-            await runAndRefresh(
+            const result = await runAndRefresh(
                 () => pending.type === 'folder'
                     ? window.api.sftp.mkdir(tabId, target)
                     : window.api.sftp.createFile(tabId, target),
                 t('sftp.toast.created', { name })
             );
-            setSelection(new Set([name]));
+            if (result?.success !== false) revealEntries([name]);
         } finally {
             committing.current = false;
         }
-    }, [tabId, path, runAndRefresh, t]);
+    }, [tabId, path, runAndRefresh, revealEntries, t]);
 
     const requestDelete = useCallback((targets) => {
         if (targets.length === 0) return;
@@ -496,12 +689,27 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
             confirmLabel: t('common.delete'),
             onConfirm: async () => {
                 setConfirmState(null);
-                await runAndRefresh(
-                    () => window.api.sftp.remove(tabId, targets.map(pathOf)),
-                    single
-                        ? t('sftp.toast.deletedOne', { name: targets[0].name })
-                        : t('sftp.toast.deletedCount', { count })
-                );
+                const toastId = `sftp-delete-${Date.now()}`;
+                progressToastRef.current = {
+                    id: toastId,
+                    type: 'delete',
+                    name: single ? targets[0].name : '',
+                    label: single
+                        ? t('sftp.toast.deleting', { name: targets[0].name })
+                        : t('sftp.toast.deletingMany', { count }),
+                };
+                toast.loading(progressToastRef.current.label, { id: toastId, style: toastStyle(), duration: Infinity });
+                try {
+                    await runAndRefresh(
+                        () => window.api.sftp.remove(tabId, targets.map(pathOf)),
+                        single
+                            ? t('sftp.toast.deletedOne', { name: targets[0].name })
+                            : t('sftp.toast.deletedCount', { count }),
+                        { toastId }
+                    );
+                } finally {
+                    progressToastRef.current = null;
+                }
                 clearSelection();
             },
         });
@@ -510,15 +718,15 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     /* ---- Compress / extract ---- */
 
     // Archive formats offered in the right-click "Compress" submenu. The label
-    // is what the user sees; the value is the format key the main process
-    // understands.
+    // is the extension, which is both what the user picks and what they will
+    // see on disk; the value is the format key the main process understands.
     const COMPRESS_FORMATS = [
-        { label: 'ZIP (.zip)', value: 'zip' },
-        { label: 'TAR (.tar)', value: 'tar' },
-        { label: 'TAR.GZ (.tar.gz)', value: 'tar.gz' },
-        { label: 'TAR.BZ2 (.tar.bz2)', value: 'tar.bz2' },
-        { label: 'TAR.XZ (.tar.xz)', value: 'tar.xz' },
-        { label: '7Z (.7z)', value: '7z' },
+        { label: '.zip', value: 'zip' },
+        { label: '.tar', value: 'tar' },
+        { label: '.tar.gz', value: 'tar.gz' },
+        { label: '.tar.bz2', value: 'tar.bz2' },
+        { label: '.tar.xz', value: 'tar.xz' },
+        { label: '.7z', value: '7z' },
     ];
 
     // File extensions that can be unpacked. Used to decide whether the
@@ -527,36 +735,101 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
 
     const isArchive = useCallback((entry) => !entry.isDirectory && ARCHIVE_RE.test(entry.name), []);
 
+    // Compression can run for many seconds on a slow link, so a spinner goes up
+    // the moment the pick is made and the outcome replaces it under the same id
+    // — one bubble, never two. The update is guarded by try/catch so a thrown
+    // bridge call still lands on the result branch instead of stranding the
+    // spinner on screen forever.
+    const pendingToast = useCallback((message) => toast.loading(message, {
+        style: toastStyle(),
+        duration: Infinity,
+    }), []);
+
+    const archiveName = useCallback((targets, format) => {
+        const stem = targets.length === 1 ? targets[0].name : 'archive';
+        return `${stem}.${format}`;
+    }, []);
+
     const handleCompress = useCallback(async (targets, format) => {
-        const result = await runAndRefresh(
-            () => window.api.sftp.compress(tabId, targets.map(pathOf), format),
-            targets.length === 1
-                ? t('sftp.toast.compressedOne', { name: targets[0].name, extension: `.${format}` })
-                : t('sftp.toast.compressedCount', { count: targets.length, extension: `.${format}` })
-        );
-        if (result?.success === false) {
-            toast.error(result.message || t('sftp.error.compressionFailed'), toastOptions({ duration: 6000 }));
+        if (targets.length === 0) return;
+
+        const archive = archiveName(targets, format);
+
+        // A same-named archive in the current listing is reported before any
+        // work starts: instant feedback, and it does not depend on the main
+        // process carrying the guard (the guard still covers a stale listing).
+        if (entries.some(entry => entry.name === archive)) {
+            toast.error(
+                t('sftp.error.archiveExists', { name: archive }),
+                toastOptions({ duration: 6000 })
+            );
+            return;
         }
-    }, [tabId, pathOf, runAndRefresh, t]);
+
+        const toastId = pendingToast(t('sftp.toast.compressing', { name: archive }));
+
+        let result;
+        try {
+            result = await window.api.sftp.compress(tabId, targets.map(pathOf), format);
+        } catch (error) {
+            result = { success: false, message: error?.message || t('sftp.error.compressionFailed') };
+        }
+
+        if (result?.success === false) {
+            toast.error(
+                result.exists
+                    ? t('sftp.error.archiveExists', { name: result.archive || archive })
+                    : (result.message || t('sftp.error.compressionFailed')),
+                { id: toastId, ...toastOptions({ duration: 6000 }) }
+            );
+        } else {
+            toast.success(
+                targets.length === 1
+                    ? t('sftp.toast.compressedOne', { name: targets[0].name, extension: `.${format}` })
+                    : t('sftp.toast.compressedCount', { count: targets.length, extension: `.${format}` }),
+                { id: toastId, ...toastOptions({ duration: 2000 }) }
+            );
+        }
+        await refresh({ silent: true });
+        if (result?.success !== false) revealEntries([archive]);
+    }, [tabId, pathOf, refresh, pendingToast, archiveName, entries, revealEntries, t]);
 
     const handleExtract = useCallback(async (entry) => {
-        const result = await runAndRefresh(
-            () => window.api.sftp.extract(tabId, pathOf(entry)),
-            t('sftp.toast.extracted', { name: entry.name })
-        );
-        if (result?.success === false) {
-            toast.error(result.message || t('sftp.error.extractionFailed'), toastOptions({ duration: 6000 }));
+        const toastId = pendingToast(t('sftp.toast.extracting', { name: entry.name }));
+
+        let result;
+        try {
+            result = await window.api.sftp.extract(tabId, pathOf(entry));
+        } catch (error) {
+            result = { success: false, message: error?.message || t('sftp.error.extractionFailed') };
         }
-    }, [tabId, pathOf, runAndRefresh, t]);
+
+        if (result?.success === false) {
+            toast.error(
+                result.exists
+                    ? t('sftp.error.extractExists', { name: result.conflicts?.[0] || result.archive || entry.name })
+                    : (result.message || t('sftp.error.extractionFailed')),
+                { id: toastId, ...toastOptions({ duration: 6000 }) }
+            );
+        } else {
+            toast.success(
+                t('sftp.toast.extracted', { name: entry.name }),
+                { id: toastId, ...toastOptions({ duration: 2000 }) }
+            );
+        }
+        await refresh({ silent: true });
+        if (result?.success !== false) revealEntries(result?.extracted || []);
+    }, [tabId, pathOf, refresh, pendingToast, revealEntries, t]);
 
     const handleChmod = useCallback(async (mode, recursive) => {
         const entry = permissionsFor;
         setPermissionsFor(null);
-        await runAndRefresh(
+        const result = await runAndRefresh(
             () => window.api.sftp.chmod(tabId, pathOf(entry), mode, recursive),
             t('sftp.toast.permissionsUpdated', { name: entry.name })
         );
-    }, [permissionsFor, tabId, pathOf, runAndRefresh, t]);
+        if (result?.success !== false) revealEntries([entry.name]);
+    }, [permissionsFor, tabId, pathOf, runAndRefresh, revealEntries, t]);
 
     const handleEditLocally = useCallback(async (entry) => {
         const result = await window.api.remoteEdit.open(tabId, pathOf(entry));
@@ -602,20 +875,85 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
 
         const count = clipboard.paths.length;
 
+        // Names the server is expected to create, used when the bridge reply
+        // predates the `created` field (an older main process).
+        const taken = new Set(entries.map(item => item.name));
+        const fallbackNames = clipboard.paths.map((source) => {
+            const name = nextCopyName(source.split('/').pop(), taken);
+            taken.add(name);
+            return name;
+        });
+
         const result = await runAndRefresh(
             () => window.api.sftp.copy(tabId, clipboard.paths, path, clipboard.mode === 'cut'),
             t(clipboard.mode === 'cut' ? 'sftp.toast.movedCount' : 'sftp.toast.copiedCount', { count })
         );
 
-        if (result?.success !== false && clipboard.mode === 'cut') setClipboard(null);
-    }, [clipboard, path, tabId, runAndRefresh, t]);
+        if (result?.success !== false) {
+            if (clipboard.mode === 'cut') setClipboard(null);
+            revealEntries(result?.created?.length ? result.created : fallbackNames);
+        }
+    }, [clipboard, entries, path, tabId, runAndRefresh, revealEntries, t]);
 
     const duplicate = useCallback(async (entry) => {
-        await runAndRefresh(
-            () => window.api.sftp.copy(tabId, [pathOf(entry)], path, false),
-            null
-        );
-    }, [tabId, pathOf, path, runAndRefresh]);
+        const taken = new Set(entries.map(item => item.name));
+        const fallback = nextCopyName(entry.name, taken);
+
+        const toastId = `sftp-copy-${Date.now()}`;
+        progressToastRef.current = {
+            id: toastId,
+            type: 'copy',
+            name: entry.name,
+            label: t('sftp.toast.copying', { name: entry.name }),
+        };
+        toast.loading(progressToastRef.current.label, { id: toastId, style: toastStyle(), duration: Infinity });
+
+        const finish = (value) => {
+            progressToastRef.current = null;
+            if (value?.success === false) {
+                toast.error(value.message || t('sftp.error.operationFailed'), {
+                    id: toastId,
+                    ...toastOptions({ duration: 6000 }),
+                });
+            } else {
+                toast.success(
+                    t('sftp.toast.duplicated', { name: value?.created?.[0] || fallback }),
+                    { id: toastId, ...toastOptions({ duration: 2000 }) }
+                );
+            }
+        };
+
+        let settled = false;
+        let result = null;
+        const pending = window.api.sftp.copy(tabId, [pathOf(entry)], path, false)
+            .then((value) => { settled = true; result = value; return value; })
+            .catch((error) => {
+                settled = true;
+                result = { success: false, message: error?.message || t('sftp.error.operationFailed') };
+                return result;
+            });
+
+        // If the server has not answered promptly, refresh first so the list
+        // is never left stale, then refresh and reveal again when it answers.
+        await Promise.race([pending, new Promise((resolve) => setTimeout(resolve, 2500))]);
+
+        if (!settled) {
+            await refresh({ silent: true });
+            pending.then(async (value) => {
+                finish(value);
+                if (value?.success === false) return;
+                await refresh({ silent: true });
+                revealEntries(value?.created?.length ? value.created : [fallback]);
+            });
+            return;
+        }
+
+        finish(result);
+        await refresh({ silent: true });
+        if (result?.success !== false) {
+            revealEntries(result?.created?.length ? result.created : [fallback]);
+        }
+    }, [entries, tabId, pathOf, path, refresh, revealEntries, t]);
 
     /* -------------------------------------------------------------- *
      * Drag and drop
@@ -935,8 +1273,11 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
     const lastSyncId = useRef(0);
     useEffect(() => {
         if (!syncId || syncId === lastSyncId.current || !syncPath || !ready) return;
-        if (syncPath === path) return;
+        // Mark the sync as consumed even when we are already in that directory:
+        // otherwise the next manual navigation changes `path`, re-runs this
+        // effect and drags the browser back to the shell's cwd.
         lastSyncId.current = syncId;
+        if (syncPath === path) return;
         open(syncPath, { push: false });
     }, [syncId, syncPath, path, open, ready]);
 
@@ -1035,6 +1376,7 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
                 onDelete={() => requestDelete(selectedEntries)}
                 onToggleHidden={() => setShowHidden(value => !value)}
                 onFilterChange={setFilter}
+                onOpenBookmarks={openBookmarkMenu}
             />
 
             <div
@@ -1129,6 +1471,25 @@ function SftpView({ tabId, isActive = true, syncPath = '', syncId = 0 }) {
                     y={contextMenu.y}
                     items={menuItems}
                     onClose={() => setContextMenu(null)}
+                />
+            )}
+
+            {bookmarkMenu && (
+                <ContextMenu
+                    x={bookmarkMenu.x}
+                    y={bookmarkMenu.y}
+                    items={bookmarkMenuItems}
+                    onClose={() => setBookmarkMenu(null)}
+                />
+            )}
+
+            {bookmarkDialog && (
+                <PathBookmarkDialog
+                    bookmark={bookmarkDialog.bookmark}
+                    hostId={hostId}
+                    hostName={hostName}
+                    onSave={handleSaveBookmark}
+                    onClose={() => setBookmarkDialog(null)}
                 />
             )}
 

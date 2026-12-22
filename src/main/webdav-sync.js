@@ -83,6 +83,9 @@ function summarizePayload(payload) {
     folders: Array.isArray(payload.folders) ? payload.folders.length : 0,
     keys: Array.isArray(payload.keys) ? payload.keys.length : 0,
     snippets: Array.isArray(payload.snippets) ? payload.snippets.length : 0,
+    pathBookmarks: Array.isArray(payload.pathBookmarks)
+      ? payload.pathBookmarks.length
+      : 0,
     proxies: Array.isArray(payload.proxies) ? payload.proxies.length : 0,
     knownHosts:
       known && typeof known === "object" ? Object.keys(known).length : 0,
@@ -97,6 +100,7 @@ function normalizeCounts(raw) {
     folders: n(raw.folders),
     keys: n(raw.keys),
     snippets: n(raw.snippets),
+    pathBookmarks: n(raw.pathBookmarks),
     proxies: n(raw.proxies),
     knownHosts: n(raw.knownHosts),
   };
@@ -406,6 +410,7 @@ function collect() {
     folders: everything.folders || [],
     keys: everything.keys || [],
     snippets: everything.snippets || [],
+    pathBookmarks: everything.pathBookmarks || [],
     proxies: everything.proxies || [],
     // Deletion tombstones: what makes a host removed anywhere stay removed
     // everywhere, including against a snapshot from a device that never
@@ -430,6 +435,7 @@ function apply(payload, { pruneMissingHosts = false } = {}) {
       folders: payload.folders || [],
       keys: payload.keys || [],
       snippets: payload.snippets || [],
+      pathBookmarks: payload.pathBookmarks || [],
       proxies: payload.proxies || [],
       // Without this, a pull or backup restore only upserts records and
       // never learns about deletions — a host already removed in the
@@ -556,6 +562,7 @@ async function pullLocked({ force = false } = {}) {
       (summary?.keys?.added || 0) +
       (summary?.snippets?.added || 0) +
       (summary?.folders?.added || 0) +
+      (summary?.pathBookmarks?.added || 0) +
       (summary?.proxies?.added || 0);
     const removedHosts = summary?.hosts?.deleted || 0;
 
@@ -829,6 +836,7 @@ async function restoreFromBackup(name) {
       (summary?.keys?.added || 0) +
       (summary?.snippets?.added || 0) +
       (summary?.folders?.added || 0) +
+      (summary?.pathBookmarks?.added || 0) +
       (summary?.proxies?.added || 0);
     const removedHosts = summary?.hosts?.deleted || 0;
     if (added > 0 || removedHosts > 0) {

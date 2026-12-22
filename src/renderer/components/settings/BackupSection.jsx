@@ -197,6 +197,7 @@ const CATEGORY_LABELS = [
     ['folders', 'settings.backup.folders'],
     ['keys', 'settings.backup.keys'],
     ['snippets', 'nav.snippets'],
+    ['pathBookmarks', 'bookmarks.toolbarTitle'],
     ['proxies', 'nav.proxies'],
 ];
 

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useEnterOn } from '../../hooks/useEnter';
 
@@ -85,6 +85,21 @@ function MenuItems({ items, onClose, depth = 0 }) {
     const [openIndex, setOpenIndex] = useState(null);
     const rowRefs = useRef([]);
 
+    // Ref callbacks are cached per index so their identity never changes across
+    // renders. React detaches a changed ref during the mutation phase (writing
+    // null) and only re-attaches in the layout phase — after a nested Submenu
+    // mounted by this same render has already run its layout effect, which
+    // would read null here and give up on positioning its panel forever.
+    const refCallbacks = useRef(new Map());
+    const rowRef = useCallback((index) => {
+        let callback = refCallbacks.current.get(index);
+        if (!callback) {
+            callback = (el) => { rowRefs.current[index] = el; };
+            refCallbacks.current.set(index, callback);
+        }
+        return callback;
+    }, []);
+
     // Close the open submenu when the cursor leaves the list (e.g. moving back
     // into the parent menu or out into empty space).
     const leaveTimer = useRef(null);
@@ -127,7 +142,7 @@ function MenuItems({ items, onClose, depth = 0 }) {
                 return (
                     <div
                         key={item.label || index}
-                        ref={(el) => { rowRefs.current[index] = el; }}
+                        ref={rowRef(index)}
                         onMouseEnter={() => { cancelClose(); setOpenIndex(index); }}
                     >
                         <button

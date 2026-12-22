@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
-import { Cancel01Icon, Maximize01Icon, Minimize01Icon, CommandLineIcon, CpuIcon, Folder01Icon, Camera01Icon, Refresh01Icon, ArrowDataTransferHorizontalIcon, ComputerIcon, LayoutTwoColumnIcon, LayoutTwoRowIcon, ArrowExpand01Icon, ArrowShrink01Icon, Search01Icon, FlashIcon, Menu01Icon, Megaphone02Icon, RecordIcon, StopCircleIcon } from 'hugeicons-react';
+import { Cancel01Icon, Maximize01Icon, Minimize01Icon, CommandLineIcon, CpuIcon, Folder01Icon, Camera01Icon, Refresh01Icon, ArrowDataTransferHorizontalIcon, ComputerIcon, LayoutTwoColumnIcon, LayoutTwoRowIcon, ArrowExpand01Icon, ArrowShrink01Icon, Search01Icon, FlashIcon, Menu01Icon, Megaphone02Icon, RecordIcon, StopCircleIcon, Bookmark01Icon } from 'hugeicons-react';
 import { resolveTerminalTheme } from '../hooks/useTerminalTheme';
 import { DEFAULT_TERMINAL_SETTINGS, resolveFontFamily } from '../hooks/useTerminalSettings';
 import toast from 'react-hot-toast';
@@ -17,6 +17,7 @@ import { MODIFIER_KEY } from '../lib/platform';
 import { OsIcon, hostOs } from '../lib/os-icons';
 import { protocolLabel } from '../lib/protocols';
 import { isLocalHost } from '../lib/local-shell';
+import { cdCommand } from '../lib/path-bookmarks';
 import { feedOsc7 } from '../lib/osc';
 import SegmentedControl from './ui/SegmentedControl';
 import MenuButton from './ui/MenuButton';
@@ -31,6 +32,7 @@ import BmcView from './BmcView';
 import SearchBar from './terminal/SearchBar';
 import PaneRoute, { DesktopPaneRoute } from './terminal/PaneRoute';
 import SnippetPalette from './snippets/SnippetPalette';
+import PathPalette from './terminal/PathPalette';
 import SelectionToolbar from './terminal/SelectionToolbar';
 import SnippetDialog from './snippets/SnippetDialog';
 
@@ -269,6 +271,7 @@ function TerminalView({
     const promptId = hostKeyPrompt?.requestId || authPrompt?.requestId || null;
     const [searchOpen, setSearchOpen] = useState(false);
     const [snippetsOpen, setSnippetsOpen] = useState(false);
+    const [bookmarksOpen, setBookmarksOpen] = useState(false);
     const [selectionToolbar, setSelectionToolbar] = useState(null);
     const [editingSnippet, setEditingSnippet] = useState(false);
     const [snippetToEdit, setSnippetToEdit] = useState(null);
@@ -516,6 +519,20 @@ function TerminalView({
         setEditingSnippet(false);
         termRef.current?.focus();
     }, []);
+
+    const closeBookmarks = useCallback(() => {
+        setBookmarksOpen(false);
+        termRef.current?.focus();
+    }, []);
+
+    /**
+     * One click, one jump: the bookmarked path becomes a `cd` that is pasted
+     * into the line editor and run, which is the terminal-shaped twin of the
+     * SFTP browser's navigate-on-click.
+     */
+    const jumpToBookmark = useCallback((path) => {
+        insertSnippet(cdCommand(path), true);
+    }, [insertSnippet]);
 
     const handleCopySelection = useCallback(() => {
         if (selectionToolbar?.text) {
@@ -1055,6 +1072,24 @@ function TerminalView({
         if (isActive && isFocused && !promptId) termRef.current?.focus();
     }, [isActive, isFocused, promptId]);
 
+    // The window coming back from another app: neither `isActive` nor
+    // `isFocused` moved — the tab and the pane were never left — so nothing
+    // above re-fires, yet xterm's textarea lost its focus when the window
+    // blurred. Claim it again, under the same exclusions as above plus the
+    // surfaces that own the keyboard while they are open.
+    useEffect(() => {
+        if (!isActive) return undefined;
+
+        const refocus = () => {
+            if (isFocused && !promptId && !searchOpen && !snippetsOpen && !bookmarksOpen) {
+                termRef.current?.focus();
+            }
+        };
+
+        window.addEventListener('focus', refocus);
+        return () => window.removeEventListener('focus', refocus);
+    }, [isActive, isFocused, promptId, searchOpen, snippetsOpen, bookmarksOpen]);
+
     // The overlay only covers the first dial. A later drop is reported in the
     // header and in the terminal itself, so it must not blank the scrollback
     // the user may still want to read.
@@ -1429,6 +1464,21 @@ function TerminalView({
             // click outside that closed it.
             onPress: () => setSnippetsOpen(open => !open),
             buttonProps: { 'data-snippet-trigger': true },
+        },
+        {
+            key: 'bookmarks',
+            shed: 6,
+            label: isLive ? t('bookmarks.palette.title') : t('bookmarks.palette.connectHint'),
+            menuLabel: t('bookmarks.palette.title'),
+            icon: <Bookmark01Icon size={16} strokeWidth={2} />,
+            menuIcon: <Bookmark01Icon size={14} strokeWidth={2} />,
+            disabled: !isLive,
+            terminalOnly: true,
+            onSelect: () => setBookmarksOpen(true),
+            // Same click-outside contract as the snippet palette: the trigger
+            // toggles rather than close-then-reopen.
+            onPress: () => setBookmarksOpen(open => !open),
+            buttonProps: { 'data-bookmark-trigger': true },
         },
         {
             key: 'find',
@@ -1925,6 +1975,8 @@ function TerminalView({
                         isActive={isActive && isFocused && viewMode === 'sftp'}
                         syncPath={sftpSync.path}
                         syncId={sftpSync.id}
+                        hostId={pane.host?.id || null}
+                        hostName={pane.host?.name || pane.title}
                     />
                 </div>
             )}
@@ -2013,6 +2065,19 @@ function TerminalView({
                     hostName={pane.host?.name || pane.title}
                     onInsert={insertSnippet}
                     onClose={closeSnippets}
+                />
+            )}
+
+            {bookmarksOpen && viewMode === 'ssh' && (
+                <PathPalette
+                    hostId={pane.host?.id}
+                    hostName={pane.host?.name || pane.title}
+                    // The shell's cwd as last synced for the SFTP hand-off; no
+                    // live probe here, because it would swallow two seconds
+                    // of stream the user is watching right now.
+                    cwd={sftpSync.path}
+                    onJump={jumpToBookmark}
+                    onClose={closeBookmarks}
                 />
             )}
 

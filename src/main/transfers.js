@@ -560,7 +560,11 @@ function start(transfer) {
 
 
             if (transfer.state === 'done' || transfer.direction === 'upload') {
-                notify('sftp-changed', { tabId: transfer.tabId, direction: transfer.direction });
+                notify('sftp-changed', {
+                    tabId: transfer.tabId,
+                    direction: transfer.direction,
+                    destination: transfer.direction === 'upload' ? transfer.destination : undefined,
+                });
             }
             drain(transfer.tabId);
         });

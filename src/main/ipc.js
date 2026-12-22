@@ -189,6 +189,27 @@ function register(getWindow) {
 
   transfers.setNotifier(notify);
 
+  // Progress for long-running file operations (copy / duplicate / delete),
+  // coalesced so a fast copy cannot storm the bridge with updates.
+  const sftpProgressAt = new Map();
+  const reportSftpProgress = (tabId, type, progress) => {
+    const now = Date.now();
+    const key = `${tabId}:${type}`;
+    const last = sftpProgressAt.get(key) || 0;
+    const done = progress?.done || 0;
+    const total = progress?.total || 0;
+    const finished = total > 0 && done >= total;
+    if (!finished && now - last < 120) return;
+    sftpProgressAt.set(key, now);
+    notify("sftp-operation-progress", {
+      tabId,
+      type,
+      done,
+      total,
+      name: progress?.name || "",
+    });
+  };
+
   // WebDAV encrypted snapshot sync (replaces the legacy cloud sync).
   webdavSync.start(notify);
 
@@ -555,6 +576,18 @@ function register(getWindow) {
   handle("save-snippet", (event, snippet) => store.saveSnippet(snippet));
   handle("delete-snippet", (event, snippetId) =>
     store.deleteSnippet(snippetId)
+  );
+
+  /* ---------------- Store: path bookmarks ---------------- */
+
+  // Normalised in the store like the snippets above: a malformed path must
+  // not reach the jump menus or be written to disk unreadable.
+  handle("get-path-bookmarks", () => store.getPathBookmarks());
+  handle("save-path-bookmark", (event, bookmark) =>
+    store.savePathBookmark(bookmark)
+  );
+  handle("delete-path-bookmark", (event, bookmarkId) =>
+    store.deletePathBookmark(bookmarkId)
   );
 
   /* ---------------- Store: proxies ----------------
@@ -1336,7 +1369,9 @@ function register(getWindow) {
       tabId,
       targets[0] || "",
       targets.length > 1 ? `and ${targets.length - 1} more` : "",
-      () => sftp.remove(tabId, remotePaths)
+      () => sftp.remove(tabId, remotePaths, {
+        onProgress: (progress) => reportSftpProgress(tabId, "delete", progress),
+      })
     );
   });
 
@@ -1370,7 +1405,10 @@ function register(getWindow) {
       ]
         .filter(Boolean)
         .join(" · "),
-      () => sftp.transferRemote(tabId, sources, destinationDir, { move })
+      () => sftp.transferRemote(tabId, sources, destinationDir, {
+        move,
+        onProgress: (progress) => reportSftpProgress(tabId, "copy", progress),
+      })
     );
   });
 
