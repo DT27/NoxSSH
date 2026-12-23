@@ -1,5 +1,38 @@
 # 更新日志
 
+## [1.4.6] - 2026-12-23
+
+### 新增
+
+- **路径收藏**：在 SFTP 浏览器和终端会话中收藏常用远程路径，文件浏览器可一键跳转、终端可直接 `cd` 进入；路径收藏独立面板，侧边栏入口可查看和管理全部收藏
+- **路径收藏弹窗**：新建/编辑路径收藏，支持设置名称、路径、关联主机
+- **终端路径面板**：终端内可快速访问已收藏路径
+
+### 修复
+
+- **备份恢复后路径收藏不刷新**：本地 .cbbackup 文件恢复、WebDAV 历史备份恢复和数据导入后，路径收藏列表现在会立即刷新，不再停留在旧缓存
+- **SFTP 右键菜单**：修复 FTP 右键菜单相关问题
+- **操作进度优化**：传输等操作的进度反馈更准确
+
+### 改进
+
+- 路径收藏纳入 WebDAV 同步和备份/恢复：快照采集、计数统计、活动日志均包含路径收藏
+- 历史备份列表数量行显示路径收藏数量（zh / en / ja / ko / pt / ru / vi）
+- 导出成功 toast 显示路径收藏数量
+- 会话界面补全翻译（终端搜索栏、选择工具栏、片段面板等）
+
+### 技术细节
+
+- 新增 [`path-bookmark-config.js`](src/main/path-bookmark-config.js) 与 [`usePathBookmarks.js`](src/renderer/hooks/usePathBookmarks.js)：路径收藏的存储与全局缓存
+- 新增 [`PathBookmarksPanel.jsx`](src/renderer/components/PathBookmarksPanel.jsx) 与 [`PathBookmarkCard.jsx`](src/renderer/components/bookmarks/PathBookmarkCard.jsx)：独立面板 UI
+- 新增 [`PathPalette.jsx`](src/renderer/components/terminal/PathPalette.jsx)：终端内路径面板
+- [`store.js`](src/main/store.js) 新增 `pathBookmarks` 集合的导出/导入/预览
+- [`webdav-sync.js`](src/main/webdav-sync.js) 快照与计数包含 `pathBookmarks`
+- 新增测试 [`path-bookmark.test.js`](test/path-bookmark.test.js)
+- 新增词条：`bookmarks.*` 系列（zh / en / ja / ko / pt / ru / vi）
+
+---
+
 ## [1.4.4] - 2026-11-20
 
 ### 新增
