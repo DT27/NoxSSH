@@ -81,37 +81,51 @@ jobs:
         shell: bash
         env:
           SKIP: ${{ inputs.skip_platforms }}
+          # 优先使用有权限查 runner 状态的 token，没有则回退用 GITHUB_TOKEN
+          CHECK_TOKEN: ${{ secrets.RUNNER_CHECK_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
 
-          # Name, runner labels and electron-builder arguments for every
-          # platform the release can carry:
-          #
-          # - Windows builds both targets at once: an installer for people who
-          #   want the app on their machine, and the portable exe for people
-          #   who cannot install anything. 64-bit only.
-          #
-          # - Both macOS builds run on the project's own runner, an Intel Mac,
-          #   so neither waits on the GitHub-hosted macOS pool, which has been
-          #   cancelling these jobs during capacity crunches. Packaging never
-          #   executes the app, it only copies binaries, so the arm64 build
-          #   cross-compiles there: electron-builder downloads the arm64
-          #   Electron, and @electron/rebuild builds node-pty for arm64 with the
-          #   same Xcode toolchain. What that cannot do is run the result.
-          #
-          #   The install has to be native, though, or the renderer cannot
-          #   build: rollup loads a binary for the machine it is running on.
-          #
-          #   `--mac` and not `--mac dmg`, so the zip in the mac target list
-          #   gets built too. Squirrel updates a mac app from a zip and will not
-          #   touch a dmg, so the dmg is what a person downloads and the zip is
-          #   what the app downloads.
-          platforms='[
-            {"name":"windows-x64","os":["windows-latest"],"args":"--win --x64"},
-            {"name":"macos-x64","os":["self-hosted","macos-latest"],"args":"--mac --x64"},
-            {"name":"macos-arm64","os":["self-hosted","macos-latest"],"args":"--mac --arm64"},
-            {"name":"linux-x64","os":["ubuntu-latest"],"args":"--linux AppImage --x64"}
-          ]'
+          # 查询当前仓库是否有状态为 online 的 macOS self-hosted runner
+          API_RESPONSE=$(curl -sS -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $CHECK_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/runners" || echo "{}")
+
+          # 注意：下面匹配了 runner 标签为 "macOS" 或 "macos-latest"，请根据你实际 Runner 的标签名调整
+          ONLINE_COUNT=$(jq '
+            if .runners then
+              [.runners[] | select(
+                .status == "online" and
+                ([.labels[].name] | index("self-hosted")) and
+                ([.labels[].name] | index("macOS") or index("macos-latest"))
+              )] | length
+            else
+              0
+            end
+          ' <<< "$API_RESPONSE" || echo "0")
+
+          echo "Online self-hosted macOS runners: $ONLINE_COUNT"
+
+          if [ "$ONLINE_COUNT" -gt 0 ]; then
+            echo "Detected online self-hosted runner, using self-hosted."
+            # 去掉了原来会引起 AND 匹配失败的 "macos-latest"（除非你的 self-hosted 机器真的手动打了 macos-latest 标签）
+            MAC_X64_OS='["self-hosted","macOS"]'
+            MAC_ARM64_OS='["self-hosted","macOS"]'
+          else
+            echo "No online self-hosted runner found, falling back to GitHub-hosted runners."
+            MAC_X64_OS='["macos-15-intel"]'
+            MAC_ARM64_OS='["macos-latest"]'
+          fi
+
+          platforms=$(jq -c -n \
+            --argjson x64 "$MAC_X64_OS" \
+            --argjson arm64 "$MAC_ARM64_OS" \
+            '[
+              {"name":"windows-x64","os":["windows-latest"],"args":"--win --x64"},
+              {"name":"macos-x64","os":$x64,"args":"--mac --x64"},
+              {"name":"macos-arm64","os":$arm64,"args":"--mac --arm64"},
+              {"name":"linux-x64","os":["ubuntu-latest"],"args":"--linux AppImage --x64"}
+            ]')
 
           # Names in skip_platforms are dropped. It is empty on a tag push,
           # which has no inputs at all, and then every platform is kept.
