@@ -322,6 +322,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "Đánh dấu đường dẫn",
+  "bookmarks.count_other": "{count} dấu đường dẫn",
   "bookmarks.dialog.titleNew": "Đánh dấu đường dẫn mới",
   "bookmarks.dialog.titleEdit": "Sửa dấu đường dẫn",
   "bookmarks.dialog.subtitle": "Đường dẫn từ xa mà trình duyệt tệp nhảy tới bằng một cú nhấp và phiên terminal cd tới.",
@@ -1087,7 +1088,7 @@ export default {
     "các thông tin đăng nhập.",
   "settings.backup.chooseLocation": "Chọn nơi lưu…",
   "settings.backup.exportFailed": "Không ghi được bản sao lưu",
-  "settings.backup.exported": "Đã lưu bản sao lưu: {hosts}, {keys}, {snippets}",
+  "settings.backup.exported": "Đã lưu bản sao lưu: {hosts}, {keys}, {snippets}, {bookmarks}",
   "settings.backup.restoreTitle": "Khôi phục một bản sao lưu",
   "settings.backup.restoreDesc":
     "Đọc một tệp .cbbackup và thêm những gì nó chứa. Bạn được xem " +

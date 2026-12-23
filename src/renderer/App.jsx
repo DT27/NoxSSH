@@ -17,6 +17,7 @@ import { createLocalHost } from "./lib/local-shell";
 import { useTerminalTheme } from "./hooks/useTerminalTheme";
 import { useTerminalSettings } from "./hooks/useTerminalSettings";
 import { useKeychain } from "./hooks/useKeychain";
+import { refreshPathBookmarks } from "./hooks/usePathBookmarks";
 import useSettingsSnapshot from "./hooks/useSettingsSnapshot";
 import { APP_GUTTER } from "./lib/layout";
 import { tagCounts } from "./lib/tags";
@@ -1370,6 +1371,7 @@ function App() {
   const handleDataImported = useCallback(() => {
     loadData();
     loadKeys();
+    refreshPathBookmarks();
   }, [loadData, loadKeys]);
 
   // WebDAV sync (snapshot pull) can bring in hosts, folders, keys etc.
@@ -1382,6 +1384,7 @@ function App() {
       if ((state?.pulled && state.added > 0) || state?.localReset) {
         loadData();
         loadKeys();
+        refreshPathBookmarks();
       }
     });
     return () => {

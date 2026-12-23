@@ -1108,7 +1108,11 @@ function register(getWindow) {
       category: "security",
       action: "backup.export",
       target: filePath,
-      detail: `${payload.hosts.length} host(s), ${payload.keys.length} key(s)`,
+      detail: `${payload.hosts.length} host(s), ${payload.keys.length} key(s)${
+        payload.pathBookmarks?.length
+          ? `, ${payload.pathBookmarks.length} path bookmark(s)`
+          : ""
+      }`,
     });
 
     return {
@@ -1119,6 +1123,7 @@ function register(getWindow) {
         folders: payload.folders.length,
         keys: payload.keys.length,
         snippets: payload.snippets.length,
+        pathBookmarks: payload.pathBookmarks?.length || 0,
         proxies: payload.proxies.length,
         knownHosts: Object.keys(payload.knownHosts).length,
       },

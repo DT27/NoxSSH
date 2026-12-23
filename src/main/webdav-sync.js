@@ -574,7 +574,11 @@ async function pullLocked({ force = false } = {}) {
         target: "WebDAV setup",
         detail: `${summary.hosts?.added || 0} host(s), ${
           summary.keys?.added || 0
-        } key(s) restored${
+        } key(s)${
+          summary.pathBookmarks?.added
+            ? `, ${summary.pathBookmarks.added} path bookmark(s)`
+            : ""
+        } restored${
           removedHosts ? `, ${removedHosts} host(s) deleted` : ""
         }`,
       });
@@ -847,7 +851,11 @@ async function restoreFromBackup(name) {
         target: "WebDAV backup",
         detail: `${summary.hosts?.added || 0} host(s), ${
           summary.keys?.added || 0
-        } key(s) restored from ${name}${
+        } key(s)${
+          summary.pathBookmarks?.added
+            ? `, ${summary.pathBookmarks.added} path bookmark(s)`
+            : ""
+        } restored from ${name}${
           removedHosts ? `, ${removedHosts} host(s) deleted` : ""
         }`,
       });

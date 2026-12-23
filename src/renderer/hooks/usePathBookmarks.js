@@ -32,6 +32,14 @@ async function reload() {
     }
 }
 
+/**
+ * Drop the cached list and re-fetch it. Called after a backup restore or
+ * data import rewrites the store on disk without going through this hook.
+ */
+export function refreshPathBookmarks() {
+    return reload();
+}
+
 export function usePathBookmarks() {
     const [bookmarks, setBookmarks] = useState(() => cache || []);
     const [loading, setLoading] = useState(() => cache === null);
@@ -46,7 +54,17 @@ export function usePathBookmarks() {
             setLoading(false);
         }
 
-        return () => listeners.delete(setBookmarks);
+        // A WebDAV pull or backup restore rewrites the store on disk without
+        // this hook being aware — reload so a deleted bookmark disappears and
+        // a restored one reappears, matching how useSessions refreshes hosts.
+        const unsubscribe = window.api.webdavSync?.onState((state) => {
+            if (state?.pulled) reload();
+        });
+
+        return () => {
+            listeners.delete(setBookmarks);
+            unsubscribe?.();
+        };
     }, []);
 
     const save = useCallback(async (bookmark) => {

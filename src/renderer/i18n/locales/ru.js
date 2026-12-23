@@ -337,6 +337,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "Закладки путей",
+  "bookmarks.count_other": "{count} закладок путей",
   "bookmarks.dialog.titleNew": "Новая закладка пути",
   "bookmarks.dialog.titleEdit": "Изменить закладку пути",
   "bookmarks.dialog.subtitle": "Удалённый путь, куда файловый браузер переходит одним щелчком и куда терминал переходит командой cd.",
@@ -1144,7 +1145,7 @@ export default {
     "там же, где держали бы сами учётные данные.",
   "settings.backup.chooseLocation": "Выбрать расположение…",
   "settings.backup.exportFailed": "Не удалось записать резервную копию",
-  "settings.backup.exported": "Копия сохранена: {hosts}, {keys}, {snippets}",
+  "settings.backup.exported": "Копия сохранена: {hosts}, {keys}, {snippets}, {bookmarks}",
   "settings.backup.restoreTitle": "Восстановить из копии",
   "settings.backup.restoreDesc":
     "Читает файл .cbbackup и добавляет то, что в нём есть. Вы " +

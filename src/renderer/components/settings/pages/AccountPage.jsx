@@ -38,6 +38,7 @@ function backupCountsLine(t, counts) {
   add("hosts.folderCount", counts.folders);
   add("keychain.count", counts.keys);
   add("snippets.count", counts.snippets);
+  add("bookmarks.count", counts.pathBookmarks);
   add("settings.account.proxyCount", counts.proxies);
   add("import.hostKeyCount", counts.knownHosts);
   return parts.join(" · ");

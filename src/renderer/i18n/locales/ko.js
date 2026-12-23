@@ -302,6 +302,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "경로 북마크",
+  "bookmarks.count_other": "경로 북마크 {count}개",
   "bookmarks.dialog.titleNew": "새 경로 북마크",
   "bookmarks.dialog.titleEdit": "경로 북마크 편집",
   "bookmarks.dialog.subtitle": "파일 브라우저에서 한 번에 이동하고 터미널에서 cd 할 수 있는 원격 경로.",
@@ -988,7 +989,7 @@ export default {
     "개인 키, 암호를 모두 읽을 수 있습니다. 그런 자격 증명을 둘 곳에 두세요.",
   "settings.backup.chooseLocation": "저장 위치 선택…",
   "settings.backup.exportFailed": "백업을 쓸 수 없습니다",
-  "settings.backup.exported": "백업을 저장했습니다: {hosts}, {keys}, {snippets}",
+  "settings.backup.exported": "백업을 저장했습니다: {hosts}, {keys}, {snippets}, {bookmarks}",
   "settings.backup.restoreTitle": "백업 복원",
   "settings.backup.restoreDesc":
     ".cbbackup 파일을 읽어 내용을 가져옵니다. 무엇이든 바뀌기 전에 " +

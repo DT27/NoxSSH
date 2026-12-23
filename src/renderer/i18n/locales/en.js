@@ -345,6 +345,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "Path bookmarks",
+  "bookmarks.count_other": "{count} path bookmarks",
   "bookmarks.dialog.titleNew": "New path bookmark",
   "bookmarks.dialog.titleEdit": "Edit path bookmark",
   "bookmarks.dialog.subtitle": "A remote path the file browser jumps to and a terminal session cd's into.",
@@ -1145,7 +1146,7 @@ export default {
     "keep the credentials themselves.",
   "settings.backup.chooseLocation": "Choose location…",
   "settings.backup.exportFailed": "The backup could not be written",
-  "settings.backup.exported": "Backup saved: {hosts}, {keys}, {snippets}",
+  "settings.backup.exported": "Backup saved: {hosts}, {keys}, {snippets}, {bookmarks}",
   "settings.backup.restoreTitle": "Restore a backup",
   "settings.backup.restoreDesc":
     "Reads a .cbbackup file and adds what it holds. You are shown " +

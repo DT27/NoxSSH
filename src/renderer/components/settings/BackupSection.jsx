@@ -103,12 +103,13 @@ function ExportCard() {
                 return;
             }
 
-            const { hosts, keys, snippets } = result.counts;
+            const { hosts, keys, snippets, pathBookmarks } = result.counts;
             toast.success(
                 t('settings.backup.exported', {
                     hosts: t('hosts.count', { count: hosts }),
                     keys: t('keychain.count', { count: keys }),
                     snippets: t('snippets.count', { count: snippets }),
+                    bookmarks: t('bookmarks.count', { count: pathBookmarks || 0 }),
                 }),
                 toastOptions()
             );

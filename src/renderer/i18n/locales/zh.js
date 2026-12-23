@@ -304,6 +304,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "路径收藏",
+  "bookmarks.count_other": "{count} 个路径收藏",
   "bookmarks.dialog.titleNew": "新建路径收藏",
   "bookmarks.dialog.titleEdit": "编辑路径收藏",
   "bookmarks.dialog.subtitle": "文件浏览器可一键跳转、终端会话可直接 cd 的一条远程路径。",
@@ -990,7 +991,7 @@ export default {
     "私钥和口令。请把它放在你会存放这些凭据的地方。",
   "settings.backup.chooseLocation": "选择保存位置…",
   "settings.backup.exportFailed": "备份无法写入",
-  "settings.backup.exported": "备份已保存：{hosts}、{keys}、{snippets}",
+  "settings.backup.exported": "备份已保存：{hosts}、{keys}、{snippets}、{bookmarks}",
   "settings.backup.restoreTitle": "恢复备份",
   "settings.backup.restoreDesc":
     "读取 .cbbackup 文件并导入其中的内容。在任何改动发生之前，" +

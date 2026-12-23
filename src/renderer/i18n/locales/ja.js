@@ -302,6 +302,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "パスブックマーク",
+  "bookmarks.count_other": "{count} 個のパスブックマーク",
   "bookmarks.dialog.titleNew": "パスブックマークを作成",
   "bookmarks.dialog.titleEdit": "パスブックマークを編集",
   "bookmarks.dialog.subtitle": "ファイルブラウザから一键でジャンプし、ターミナルから cd できるリモートパス。",
@@ -988,7 +989,7 @@ export default {
     "秘密鍵、パスフレーズをすべて読めます。そうした資格情報を置く場所へ入れてください。",
   "settings.backup.chooseLocation": "保存先を選択…",
   "settings.backup.exportFailed": "バックアップを書き込めませんでした",
-  "settings.backup.exported": "バックアップを保存しました：{hosts}、{keys}、{snippets}",
+  "settings.backup.exported": "バックアップを保存しました：{hosts}、{keys}、{snippets}、{bookmarks}",
   "settings.backup.restoreTitle": "バックアップを復元",
   "settings.backup.restoreDesc":
     ".cbbackup ファイルを読み、中身を取り込みます。何かが変わる前に、" +

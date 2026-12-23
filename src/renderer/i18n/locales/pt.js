@@ -330,6 +330,7 @@ export default {
 
   /* ---- Path bookmarks ---- */
   "bookmarks.toolbarTitle": "Favoritos de caminho",
+  "bookmarks.count_other": "{count} favoritos de caminho",
   "bookmarks.dialog.titleNew": "Novo favorito de caminho",
   "bookmarks.dialog.titleEdit": "Editar favorito de caminho",
   "bookmarks.dialog.subtitle": "Um caminho remoto que o navegador de arquivos alcança com um clique e uma sessão de terminal acessa com cd.",
@@ -1116,7 +1117,7 @@ export default {
     "as próprias credenciais.",
   "settings.backup.chooseLocation": "Escolher local…",
   "settings.backup.exportFailed": "Não foi possível escrever a cópia",
-  "settings.backup.exported": "Cópia guardada: {hosts}, {keys}, {snippets}",
+  "settings.backup.exported": "Cópia guardada: {hosts}, {keys}, {snippets}, {bookmarks}",
   "settings.backup.restoreTitle": "Restaurar uma cópia",
   "settings.backup.restoreDesc":
     "Lê um ficheiro .cbbackup e adiciona o que ele contém. Vê o que " +
