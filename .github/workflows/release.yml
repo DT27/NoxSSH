@@ -87,9 +87,14 @@ jobs:
           set -euo pipefail
 
           # 查询当前仓库是否有状态为 online 的 macOS self-hosted runner
-          API_RESPONSE=$(curl -sS -H "Accept: application/vnd.github+json" \
+          API_RESPONSE=$(curl -sS -w "\nHTTP_STATUS:%{http_code}" \
+            -H "Accept: application/vnd.github+json" \
             -H "Authorization: Bearer $CHECK_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/actions/runners" || echo "{}")
+            "https://api.github.com/repos/${{ github.repository }}/actions/runners")
+
+          echo "=== DEBUG API_RESPONSE ==="
+          echo "$API_RESPONSE"
+          echo "=== DEBUG END ==="
 
           # 注意：下面匹配了 runner 标签为 "macOS" 或 "macos-latest"，请根据你实际 Runner 的标签名调整
           ONLINE_COUNT=$(jq '
